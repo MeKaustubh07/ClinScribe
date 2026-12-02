@@ -6,7 +6,11 @@ ClinScribe drafts the eligibility-criteria section of a clinical trial protocol 
 
 ## Status
 
-Planning. The project brief is in [`docs/PROJECT_BRIEF.md`](docs/PROJECT_BRIEF.md). The implementation plan and the build follow.
+Planning. No application code yet.
+
+- [`docs/PROJECT_BRIEF.md`](docs/PROJECT_BRIEF.md): what is being built and how it will be judged.
+- [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md): layout, data model, weekly milestones, evaluation design, deployment and open decisions.
+- [`docs/guide/`](docs/guide/README.md): a chapter-by-chapter explanation of every part of the system.
 
 ## What it will show
 
