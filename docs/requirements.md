@@ -1,0 +1,36 @@
+# Requirements
+
+Numbered requirements taken from the [project brief](PROJECT_BRIEF.md). Each one is linked to the code that implements it and the tests that verify it in the [traceability matrix](rtm.md), which is generated from test markers by `make rtm`.
+
+Status is `implemented` (code and tests exist) or `planned` (with the week it is due). CI fails if an implemented requirement has no test.
+
+## Ingestion (week 1)
+
+| ID | Requirement | Status |
+|---|---|---|
+| R-001 | The registry client pages through all results, limits its own request rate, retries temporary failures with backoff, and does not retry permanent errors. | implemented |
+| R-002 | Every record is validated against a schema. A record that fails is quarantined with the reason and is never silently dropped. | implemented |
+| R-003 | Raw records are stored unmodified and versioned by content hash. Re-running ingestion stores nothing new; a changed record is stored as a new version and the old one is kept. | implemented |
+| R-004 | A failed run resumes from the last completed page. Each run records provenance (query, API version, registry data timestamp) and compares the number of records seen with the total the registry reports. | implemented |
+| R-005 | Eligibility text is split deterministically into atomic criteria with a type (inclusion or exclusion), a stable readable ID, parent links for sub-bullets, and character offsets into the original text. | implemented |
+| R-006 | Numeric facts (variable, operator, value, unit) are extracted from criteria. When extraction is uncertain it returns nothing. | implemented |
+| R-007 | Values are converted to one canonical unit per variable using documented, tested factors. | implemented |
+| R-008 | Each trial is flagged for whether heart failure is a named condition, and assigned a family (same sponsor and intervention) for leakage control. | implemented |
+
+## Planned
+
+| ID | Requirement | Status |
+|---|---|---|
+| R-010 | Hybrid retrieval: keyword and dense search fused by Reciprocal Rank Fusion, with metadata filters. | planned (week 2) |
+| R-011 | The target trial and its family never appear in retrieval results during evaluation. | planned (week 2) |
+| R-012 | Every evaluation run is recorded with its full configuration and dataset version. | planned (week 2) |
+| R-020 | Drafts are produced by a fixed workflow with structured output; every claim cites retrieved passage IDs. | planned (week 3) |
+| R-021 | Where the corpus has no support, the draft says so instead of inventing a criterion. | planned (week 3) |
+| R-030 | Every claim receives a verdict of supported, uncertain or unsupported, from citation, numeric, operator, unit, polarity and entailment checks. | planned (week 4) |
+| R-040 | Metrics are reported at claim level and section level separately, with confidence intervals; the automatic judge is calibrated against human labels. | planned (week 5) |
+| R-050 | Accept, edit and reject each write one append-only, hash-chained audit event that the application cannot update or delete. | planned (week 6) |
+| R-051 | Every request is traced with per-step latency, token counts and cost. | planned (week 6) |
+| R-052 | CI blocks a change that regresses a gated metric beyond its tolerance. | planned (week 6) |
+| R-060 | A red-team suite reports attack success rate before and after mitigations. | planned (week 7) |
+| R-061 | Infrastructure is defined in code with least-privilege roles and a budget alarm. | planned (week 7) |
+| R-070 | Every screen and document states that the system is not for clinical use. | planned (week 6) |

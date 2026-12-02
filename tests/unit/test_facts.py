@@ -1,0 +1,82 @@
+import pytest
+
+from clinscribe.ingestion.facts import extract_facts
+
+pytestmark = pytest.mark.req("R-006")
+
+
+def simple(text):
+    """(variable, operator, value, value_high, unit) tuples, for compact assertions."""
+    return [(f.variable, f.operator, f.value, f.value_high, f.unit) for f in extract_facts(text)]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("LVEF ≤ 40%", [("lvef", "<=", 40.0, None, "%")]),
+        ("LVEF <= 40 %", [("lvef", "<=", 40.0, None, "%")]),
+        ("Left ventricular ejection fraction less than or equal to 35% by echo",
+         [("lvef", "<=", 35.0, None, "%")]),
+        ("LVEF of 40% or less", [("lvef", "<=", 40.0, None, "%")]),
+        ("EF<45", [("lvef", "<", 45.0, None, "%")]),
+        ("LVEF ≥ 30% and ≤ 45%", [("lvef", ">=", 30.0, None, "%"), ("lvef", "<=", 45.0, None, "%")]),
+        ("Left ventricular ejection fraction 20-40% by echocardiography",
+         [("lvef", "range", 20.0, 40.0, "%")]),
+        ("Age ≥ 18 years", [("age", ">=", 18.0, None, "years")]),
+        ("Men and women aged 18 years and older", [("age", ">=", 18.0, None, "years")]),
+        ("At least 18 years of age", [("age", ">=", 18.0, None, "years")]),
+        ("Patients aged 18-80 years", [("age", "range", 18.0, 80.0, "years")]),
+        ("Age under 18", [("age", "<", 18.0, None, "years")]),
+        ("eGFR < 30 mL/min/1.73 m² (CKD-EPI)", [("egfr", "<", 30.0, None, "mL/min/1.73m2")]),
+        ("Creatinine clearance below 30 ml/min", [("egfr", "<", 30.0, None, "mL/min/1.73m2")]),
+        ("Serum creatinine > 2.5 mg/dL", [("creatinine", ">", 221.0, None, "umol/L")]),
+        ("NT-proBNP ≥ 600 pg/mL", [("nt_probnp", ">=", 600.0, None, "pg/mL")]),
+        ("Serum potassium > 5.2 mmol/L at screening", [("potassium", ">", 5.2, None, "mmol/L")]),
+        ("Potassium ≥5.5 mEq/L", [("potassium", ">=", 5.5, None, "mmol/L")]),
+        ("Systolic blood pressure < 100 mm Hg", [("sbp", "<", 100.0, None, "mmHg")]),
+        ("Hemoglobin less than 10 g/dL", [("hemoglobin", "<", 10.0, None, "g/dL")]),
+        ("BMI of 40 kg/m2 or greater", [("bmi", ">=", 40.0, None, "kg/m2")]),
+        ("HbA1c > 48 mmol/mol", [("hba1c", ">", 6.542, None, "%")]),
+        ("NYHA class II-IV", [("nyha", "range", 2.0, 4.0, "class")]),
+        ("New York Heart Association functional class II or III", [("nyha", "range", 2.0, 3.0, "class")]),
+        ("NYHA Class IV symptoms", [("nyha", "=", 4.0, None, "class")]),
+        ("Symptomatic heart failure (≥ NYHA Class II)", [("nyha", ">=", 2.0, None, "class")]),
+        ("LVEF =<30% and NYHA II or more", [("lvef", "<=", 30.0, None, "%"), ("nyha", ">=", 2.0, None, "class")]),
+        ("NT-pro BNP ≥660 pg/mL", [("nt_probnp", ">=", 660.0, None, "pg/mL")]),
+        ("HR > 100 bpm", [("heart_rate", ">", 100.0, None, "bpm")]),
+    ],
+)  # fmt: skip
+def test_extraction(text, expected):
+    assert simple(text) == [pytest.approx(e) for e in expected]
+
+
+def test_two_variables_in_one_criterion():
+    facts = simple("BNP ≥ 100 pg/ml or NT-proBNP ≥ 300 pg/ml")
+    assert ("bnp", ">=", 100.0, None, "pg/mL") in facts
+    assert ("nt_probnp", ">=", 300.0, None, "pg/mL") in facts
+    assert len(facts) == 2  # "BNP" inside "NT-proBNP" is not counted twice
+
+
+def test_a_value_is_not_borrowed_from_the_next_variable():
+    assert simple("Reduced LVEF and SBP < 90 mmHg") == [("sbp", "<", 90.0, None, "mmHg")]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "LVEF measured within 6 months",  # a duration, not an LVEF value
+        "Age greater than 1 week if born at 35 weeks gestation",  # weeks, not years
+        "Creatinine > 2.5",  # no unit: mg/dL or µmol/L cannot be known
+        "History of reduced ejection fraction",
+        "Written informed consent",
+        "LVEF 400%",  # implausible, and no operator
+        "urine output ≤ 125 ml/hr over 2 hours",  # "hr" is hours here, not heart rate
+    ],
+)
+def test_prefers_silence_to_a_guess(text):
+    assert simple(text) == []
+
+
+def test_raw_span_shows_where_the_fact_was_read():
+    (fact,) = extract_facts("LVEF ≤ 40% within 6 months")
+    assert fact.raw_span == "≤ 40%"

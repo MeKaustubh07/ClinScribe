@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+dist/
+*.egg-info/
+# data is fetched, never committed (protocol PDFs may be under sponsor copyright)
+data/
+cdk.out/

@@ -4,7 +4,7 @@ This plan turns [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) into work that can start 
 
 Background for every part is in the [guide](guide/README.md).
 
-**Status:** awaiting approval. No application code is written until the open decisions in section 10 are answered.
+**Status:** approved. All recommendations in section 10 were accepted. Week 1 is complete; results are in the [evaluation report](reports/evaluation.md).
 
 ---
 
