@@ -11,6 +11,7 @@ Background for every part is in the [guide](guide/README.md).
 - The cloud account is fixed to the Sydney region (`ap-southeast-2`). Wherever this plan says `us-east-1`, read Sydney; drafting models are called through the global inference profile at the same list price. See ADR 0005.
 - No managed reranking model is available in that region. The reranker runs inside the application as an open-source cross-encoder. See ADR 0005.
 - A local embedding model is provided alongside the Bedrock one, so retrieval can be evaluated without a cloud account. See ADR 0005.
+- The newest drafting models are refused on this account. The two configurations are Claude Sonnet 4.6 and Claude Haiku 4.5; wherever this plan names Sonnet 5.5 or Haiku 5.5, read those. Per-draft cost estimates rise to about $0.18 and $0.06. See ADR 0007.
 
 ---
 
