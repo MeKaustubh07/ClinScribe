@@ -130,7 +130,13 @@ def _engine():
             raise
         pytest.skip(f"no test database reachable: {exc.__class__.__name__}")
     with engine.begin() as connection:
-        connection.execute(text("drop schema public cascade; create schema public"))
+        # start from empty: drop our tables (not the schema, which would also drop
+        # the pgvector extension and need a superuser to recreate)
+        tables = connection.execute(
+            text("select tablename from pg_tables where schemaname = 'public'")
+        ).scalars()
+        for table in list(tables):
+            connection.execute(text(f'drop table if exists "{table}" cascade'))
     config = Config("alembic.ini")
     config.set_main_option("sqlalchemy.url", url)
     command.upgrade(config, "head")
@@ -142,8 +148,8 @@ def session_factory(_engine) -> Iterator[sessionmaker[Session]]:
     with _engine.begin() as connection:
         connection.execute(
             text(
-                "truncate passage_fact, passage, trial, quarantine, raw_study, ingest_run "
-                "restart identity cascade"
+                "truncate eval_item, eval_run, run_config, passage_embedding, passage_fact, "
+                "passage, trial, quarantine, raw_study, ingest_run restart identity cascade"
             )
         )
     yield sessionmaker(_engine, expire_on_commit=False)

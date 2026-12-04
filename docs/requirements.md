@@ -17,13 +17,18 @@ Status is `implemented` (code and tests exist) or `planned` (with the week it is
 | R-007 | Values are converted to one canonical unit per variable using documented, tested factors. | implemented |
 | R-008 | Each trial is flagged for whether heart failure is a named condition, and assigned a family (same sponsor and intervention) for leakage control. | implemented |
 
+## Retrieval and evaluation runner (week 2)
+
+| ID | Requirement | Status |
+|---|---|---|
+| R-010 | Hybrid retrieval: keyword and dense search fused by Reciprocal Rank Fusion, with metadata filters, de-duplication and a count of trials sharing each criterion. | implemented |
+| R-011 | The target trial and its family never appear in retrieval results during evaluation. | implemented |
+| R-012 | Every evaluation run is recorded with its full configuration and dataset version. | implemented |
+
 ## Planned
 
 | ID | Requirement | Status |
 |---|---|---|
-| R-010 | Hybrid retrieval: keyword and dense search fused by Reciprocal Rank Fusion, with metadata filters. | planned (week 2) |
-| R-011 | The target trial and its family never appear in retrieval results during evaluation. | planned (week 2) |
-| R-012 | Every evaluation run is recorded with its full configuration and dataset version. | planned (week 2) |
 | R-020 | Drafts are produced by a fixed workflow with structured output; every claim cites retrieved passage IDs. | planned (week 3) |
 | R-021 | Where the corpus has no support, the draft says so instead of inventing a criterion. | planned (week 3) |
 | R-030 | Every claim receives a verdict of supported, uncertain or unsupported, from citation, numeric, operator, unit, polarity and entailment checks. | planned (week 4) |

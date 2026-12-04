@@ -24,6 +24,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --frozen
+      - name: Enable pgvector
+        run: PGPASSWORD=clinscribe psql -h localhost -U clinscribe clinscribe_test -c 'CREATE EXTENSION IF NOT EXISTS vector'
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy

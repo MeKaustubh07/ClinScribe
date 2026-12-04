@@ -19,6 +19,14 @@ class Settings(BaseSettings):
     registry_max_retries: int = 5
     registry_page_size: int = 1000  # the API's maximum
 
+    # Embeddings. "local" runs a small open model on this machine (needs the `local`
+    # extra); "bedrock" calls Amazon Titan; "hash" is a stand-in for tests only.
+    embedder: str = "local"
+    local_embedding_model: str = "BAAI/bge-small-en-v1.5"
+    bedrock_embedding_model: str = "amazon.titan-embed-text-v2:0"
+    aws_region: str = "ap-southeast-2"
+    model_cache_dir: str = "data/models"
+
 
 def get_settings() -> Settings:
     return Settings()

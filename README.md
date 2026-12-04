@@ -6,17 +6,17 @@ ClinScribe drafts the eligibility-criteria section of a clinical trial protocol 
 
 ## Status
 
-**Week 1 of 7 complete: the reference library.** The repository can fetch every heart-failure Phase 2/3 trial from ClinicalTrials.gov, store each record as an immutable version, split its eligibility text into individual criteria, and extract numeric facts with unit conversion. Retrieval, drafting, verification, review and evaluation follow.
+**Weeks 1 and 2 of 7 complete: the reference library and the search layer.** The repository fetches every heart-failure Phase 2/3 trial from ClinicalTrials.gov, splits each into individual criteria, and searches them by keyword and by meaning, with guards against test leakage. Drafting, verification, review and the full evaluation follow.
 
 | | |
 |---|---|
 | Trials stored | 1,323 of 1,323 reported by the registry |
 | Criteria ("passages") | 24,025 |
-| Records that parse cleanly | 95.9% |
 | Numeric facts extracted | 5,044 |
-| Tests | 117 |
+| Hybrid search, exact recall in the top 10 / top 50 | 0.37 / 0.63 (ceiling 0.90) |
+| Tests | 146 |
 
-Details and limits are in the [evaluation report](docs/reports/evaluation.md).
+The recall figures use automatic labels on numeric criteria only. Details, comparisons and limits are in the [evaluation report](docs/reports/evaluation.md).
 
 ## Run it
 
@@ -27,6 +27,8 @@ make setup      # install dependencies
 make db         # start PostgreSQL in Docker
 make migrate    # create the tables
 make ingest     # fetch and parse the trials (two requests, under a minute)
+make embed      # compute embeddings with a small local model (several minutes, no account needed)
+make baseline   # measure retrieval and record the runs
 uv run clinscribe stats
 make test
 ```

@@ -30,6 +30,9 @@ IMPLEMENTED_IN = {
     "R-006": "ingestion/facts.py",
     "R-007": "ingestion/units.py",
     "R-008": "ingestion/derive.py",
+    "R-010": "retrieval/keyword.py, retrieval/dense.py, retrieval/fusion.py, retrieval/hybrid.py",
+    "R-011": "retrieval/filters.py",
+    "R-012": "evaluation/registry.py, evaluation/silver.py, evaluation/stats.py",
 }
 
 

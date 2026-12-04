@@ -10,6 +10,7 @@ from clinscribe.core.models import IngestRun, Passage, PassageFact, Quarantine, 
 from clinscribe.core.settings import get_settings
 from clinscribe.ingestion.client import RegistryClient
 from clinscribe.ingestion.sync import rebuild_derived, sync
+from clinscribe.retrieval.embedder import embed_corpus, get_embedder
 
 app = typer.Typer(no_args_is_help=True, help="ClinScribe. Not for clinical use.")
 
@@ -49,6 +50,84 @@ def ingest(
 def rebuild() -> None:
     """Re-parse the stored raw records (after a parser change). Makes no network calls."""
     typer.echo(f"rebuilt {rebuild_derived(make_session_factory())} trials")
+
+
+@app.command()
+def embed() -> None:
+    """Compute embeddings for every passage that does not have one yet (safe to re-run)."""
+    embedder = get_embedder(get_settings())
+    typer.echo(f"embedding with {embedder.model} ...")
+
+    def progress(done: int, total: int) -> None:
+        if done == total or done % 1280 == 0:
+            typer.echo(f"  {done}/{total}")
+
+    count = embed_corpus(make_session_factory(), embedder, progress=progress)
+    typer.echo(f"embedded {count} passages")
+
+
+@app.command("eval-retrieval")
+def eval_retrieval(
+    mode: str = typer.Option("hybrid", help="hybrid, keyword or dense"),
+    keyword: str = typer.Option("bm25", help="bm25 or pg"),
+    n: int = typer.Option(200, help="number of target trials"),
+    family_exclusion: bool = typer.Option(True, help="also remove the target's sister trials"),
+) -> None:
+    """Measure retrieval with automatic labels and record the run in the registry."""
+    import json
+
+    from clinscribe.evaluation.silver import run_silver_eval
+    from clinscribe.retrieval.dense import DenseSearch
+    from clinscribe.retrieval.hybrid import HybridRetriever
+    from clinscribe.retrieval.keyword import BM25Keyword, PostgresKeyword
+
+    factory = make_session_factory()
+    keyword_leg = None
+    if mode != "dense":
+        keyword_leg = BM25Keyword(factory) if keyword == "bm25" else PostgresKeyword(factory)
+    embedder = get_embedder(get_settings()) if mode != "keyword" else None
+    dense_leg = DenseSearch(factory, embedder) if embedder else None
+    result = run_silver_eval(
+        factory,
+        HybridRetriever(factory, keyword_leg, dense_leg),
+        mode=mode,  # type: ignore[arg-type]
+        keyword_name=keyword_leg.name if keyword_leg else None,
+        embedding_model=embedder.model if embedder else None,
+        n=n,
+        exclude_family=family_exclusion,
+    )
+    typer.echo(json.dumps({k: result[k] for k in ("run_id", "metrics", "latency_ms")}, indent=1))
+
+
+@app.command("compare-runs")
+def compare_runs(run_a: int, run_b: int) -> None:
+    """Paired difference (A minus B) per metric, with a 95% interval, over shared trials.
+
+    Paired means each trial is compared with itself under the two configurations,
+    which removes the trial-to-trial variation and makes small differences visible.
+    An interval that excludes zero is a real difference.
+    """
+    from sqlalchemy import text
+
+    from clinscribe.evaluation.stats import bootstrap_ci, mean
+
+    with make_session_factory()() as s:
+        rows = s.execute(
+            text(
+                "SELECT eval_run_id, item_id, metrics FROM eval_item WHERE eval_run_id IN (:a, :b)"
+            ),
+            {"a": run_a, "b": run_b},
+        ).all()
+    by_run: dict[int, dict[str, dict]] = {run_a: {}, run_b: {}}
+    for run_id, item_id, metrics in rows:
+        by_run[run_id][item_id] = metrics
+    shared = sorted(set(by_run[run_a]) & set(by_run[run_b]))
+    typer.echo(f"run {run_a} minus run {run_b}, {len(shared)} shared trials")
+    for metric in ("concept@10", "concept@50", "exact@10", "exact@50"):
+        differences = [by_run[run_a][i][metric] - by_run[run_b][i][metric] for i in shared]
+        low, high = bootstrap_ci(differences)
+        verdict = "real" if low > 0 or high < 0 else "within noise"
+        typer.echo(f"  {metric:11} {mean(differences):+.4f}  [{low:+.4f}, {high:+.4f}]  {verdict}")
 
 
 @app.command()

@@ -4,7 +4,13 @@ This plan turns [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) into work that can start 
 
 Background for every part is in the [guide](guide/README.md).
 
-**Status:** approved. All recommendations in section 10 were accepted. Week 1 is complete; results are in the [evaluation report](reports/evaluation.md).
+**Status:** approved; all recommendations in section 10 accepted. Weeks 1 and 2 are built; results are in the [evaluation report](reports/evaluation.md).
+
+**Changes since approval** (each has a decision record in [`adr/`](adr/)):
+
+- The cloud account is fixed to the Sydney region (`ap-southeast-2`). Wherever this plan says `us-east-1`, read Sydney; drafting models are called through the global inference profile at the same list price. See ADR 0005.
+- No managed reranking model is available in that region. The reranker runs inside the application as an open-source cross-encoder. See ADR 0005.
+- A local embedding model is provided alongside the Bedrock one, so retrieval can be evaluated without a cloud account. See ADR 0005.
 
 ---
 

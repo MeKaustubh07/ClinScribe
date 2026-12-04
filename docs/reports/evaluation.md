@@ -57,3 +57,72 @@ Recall has not been measured. By design the extractor returns nothing when unsur
 - The registry text is a sponsor-written summary of the protocol's criteria, not the full text.
 - Family detection is approximate; test-set families will be checked by hand in week 2.
 - 16.9% of passages carry a fact. Most criteria are not numeric ("history of stroke"), so this is not a measure of quality on its own.
+
+## Week 2 — Retrieval baseline
+
+Reproduce with `make embed baseline`. Every run is stored in the run registry (`eval_run`, `run_config`, `eval_item`) with its configuration hash, corpus version and code version. Runs can be compared with `uv run clinscribe compare-runs A B`.
+
+### What was measured
+
+No human labels exist yet, so this baseline uses **automatic ("silver") labels**: the numeric facts extracted in week 1.
+
+For each of 200 development trials, the trial and its family are removed from the index. Each numeric criterion the trial really used, for example "LVEF ≤ 40% as an inclusion", becomes a reference fact (1,171 in total). For each variable, the system searches with a query that names the variable and describes the trial but does not contain the threshold.
+
+- **Concept recall@K:** a top-K passage is about the same variable.
+- **Exact recall@K:** a top-K passage has the same variable, the same inclusion or exclusion kind, the same operator and the same value. In other words, retrieval surfaced a precedent using the very threshold the real trial chose.
+- **Ceiling:** the share of reference facts for which any allowed passage in the corpus is an exact match. No retriever can exceed it.
+
+Scores are averaged per trial. Intervals are 95% bootstrap intervals, resampled by trial.
+
+### Results
+
+Embedding model for these runs: `BAAI/bge-small-en-v1.5`, an open model run locally (384 dimensions).
+
+| Run | Method | Concept@10 | Exact@10 | Exact@50 | Median / p95 latency |
+|---|---|---|---|---|---|
+| 1 | Keyword: Postgres full-text | 0.839 | 0.263 [0.235, 0.291] | 0.499 [0.467, 0.532] | 339 / 988 ms |
+| 2 | Keyword: BM25 | 0.803 | 0.319 [0.287, 0.354] | 0.602 [0.570, 0.633] | 13 / 23 ms |
+| 3 | Dense (embeddings) | 0.859 | 0.358 [0.325, 0.392] | 0.588 [0.552, 0.622] | 44 / 60 ms |
+| 4 | **Hybrid: BM25 + dense, fused** | 0.867 | **0.368** [0.336, 0.401] | **0.628** [0.596, 0.659] | 61 / 82 ms |
+| 6 | Hybrid: Postgres + dense, fused | 0.904 | 0.333 [0.303, 0.365] | 0.568 [0.536, 0.601] | 412 / 1,127 ms |
+| — | Ceiling | | 0.903 | 0.903 | |
+
+Paired differences on the same 200 trials (an interval that excludes zero is a real difference):
+
+| Comparison | Exact@10 | Exact@50 |
+|---|---|---|
+| BM25 minus Postgres full-text | +0.056 [+0.024, +0.088] | +0.103 [+0.074, +0.132] |
+| Hybrid minus BM25 alone | +0.049 [+0.026, +0.074] | +0.026 [+0.007, +0.047] |
+| Hybrid minus dense alone | +0.010 [−0.015, +0.035] | +0.040 [+0.020, +0.061] |
+| Dense minus BM25 | +0.040 [+0.008, +0.072] | −0.014 [−0.043, +0.016] |
+
+### What the numbers say
+
+- **BM25 beats Postgres full-text search** on exact recall and is about 25 times faster. The keyword leg is BM25 from here on (ADR 0006).
+- **Hybrid is the best at both depths.** It clearly beats BM25 alone. Against dense alone it is clearly better at 50 but not distinguishable at 10.
+- **Dense is stronger near the top; BM25 catches up deeper.** Dense beats BM25 at 10, and the two are level at 50. Fusion gets the benefit of both.
+- **There is a large gap to the ceiling.** A matching precedent exists for 90% of reference facts, but only 37% are in the top 10 and 63% in the top 50. This is the gap the reranker in week 3 is meant to close, and the number it will be judged against.
+
+### Family exclusion made almost no difference
+
+| Run | Leakage setting | Exact@10 | Exact@50 | Ceiling |
+|---|---|---|---|---|
+| 4 | Target and its family removed | 0.368 | 0.628 | 0.903 |
+| 5 | Target only removed | 0.370 | 0.631 | 0.914 |
+| | Paired difference | +0.002 [−0.000, +0.004] | +0.003 [+0.001, +0.006] | |
+
+This is a finding against expectation. Sister trials do share criteria word for word, but on this measure removing them changes almost nothing. The likely reasons are that only 267 of 1,323 trials belong to a multi-trial family, and that numeric thresholds such as "LVEF ≤ 40%" are common across unrelated trials anyway. Family exclusion stays on, because the cost is negligible and the effect may be larger for non-numeric criteria, which this measure cannot see. It will be re-measured with human labels in week 5.
+
+### Limits of this baseline
+
+- **Numeric criteria only.** About 17% of passages carry a fact. Criteria such as "history of stroke" are invisible here.
+- **It inherits the fact extractor's errors**, on both the reference side and the retrieved side.
+- **Exact match is strict.** A precedent with "LVEF < 40%" does not count for a reference of "LVEF ≤ 40%".
+- **Queries are built from a fixed phrase per variable plus the trial's title, conditions and interventions.** The drafting workflow in week 3 will build queries differently, so these numbers are a baseline for the retrieval machinery, not a prediction of end-to-end quality.
+- **A small local embedding model was used.** Amazon Titan embeddings will be run as a second configuration for comparison once cloud access is set up.
+- **Concept recall is close to saturated** and mostly shows that the query contains the variable's name. Exact recall is the informative measure.
+
+### Human labelling
+
+A two-page annotation guideline and a pre-filled sheet for ten pilot trials (207 criteria) are in [`eval/gold/v1/`](../../eval/gold/v1/). They are not yet labelled.
+

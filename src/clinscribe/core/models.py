@@ -149,3 +149,43 @@ class PassageFact(Base):
             ["passage_id", "raw_hash"], ["passage.id", "passage.raw_hash"], ondelete="CASCADE"
         ),
     )
+
+
+class RunConfig(Base):
+    """One exact configuration, named by the hash of its contents (plan, section 3.4)."""
+
+    __tablename__ = "run_config"
+
+    config_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    config: Mapped[dict] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class EvalRun(Base):
+    """One evaluation run: which configuration, which data, which code, what it scored."""
+
+    __tablename__ = "eval_run"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    config_hash: Mapped[str] = mapped_column(ForeignKey("run_config.config_hash"))
+    kind: Mapped[str] = mapped_column(String(32))
+    dataset_version: Mapped[str] = mapped_column(String(64))
+    split: Mapped[str] = mapped_column(String(32))
+    git_sha: Mapped[str | None] = mapped_column(String(40))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    metrics: Mapped[dict | None] = mapped_column(JSONB)
+    cost_usd: Mapped[float | None] = mapped_column(Float)
+    latency_p50_ms: Mapped[float | None] = mapped_column(Float)
+    latency_p95_ms: Mapped[float | None] = mapped_column(Float)
+
+
+class EvalItem(Base):
+    """The result for one item (one trial) of a run, so runs can be compared trial by trial."""
+
+    __tablename__ = "eval_item"
+
+    eval_run_id: Mapped[int] = mapped_column(ForeignKey("eval_run.id"), primary_key=True)
+    item_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    metrics: Mapped[dict] = mapped_column(JSONB)
+    error: Mapped[str | None] = mapped_column(Text)
