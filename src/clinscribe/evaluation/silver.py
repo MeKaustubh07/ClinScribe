@@ -237,6 +237,8 @@ def run_silver_eval(
         "embedding_model": embedding_model if mode != "keyword" else None,
         "candidates_per_leg": retriever.candidates,
         "rrf_k": retriever.rrf_k if mode == "hybrid" else None,
+        "reranker": retriever.reranker.name if retriever.reranker else None,
+        "rerank_pool": retriever.rerank_pool if retriever.reranker else None,
         "leakage": {
             "exclude_target": True,
             "exclude_family": exclude_family,

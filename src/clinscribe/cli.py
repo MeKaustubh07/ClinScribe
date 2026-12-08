@@ -72,6 +72,9 @@ def eval_retrieval(
     keyword: str = typer.Option("bm25", help="bm25 or pg"),
     n: int = typer.Option(200, help="number of target trials"),
     family_exclusion: bool = typer.Option(True, help="also remove the target's sister trials"),
+    rerank: bool = typer.Option(False, help="re-order the fused list with the local reranker"),
+    rerank_model: str = typer.Option("", help="override the reranker model"),
+    rerank_pool: int = typer.Option(50, help="how many candidates the reranker reads"),
 ) -> None:
     """Measure retrieval with automatic labels and record the run in the registry."""
     import json
@@ -87,9 +90,19 @@ def eval_retrieval(
         keyword_leg = BM25Keyword(factory) if keyword == "bm25" else PostgresKeyword(factory)
     embedder = get_embedder(get_settings()) if mode != "keyword" else None
     dense_leg = DenseSearch(factory, embedder) if embedder else None
+    reranker = None
+    if rerank:
+        from clinscribe.retrieval.rerank import LocalReranker
+
+        settings = get_settings()
+        reranker = LocalReranker(
+            rerank_model or settings.local_rerank_model, settings.model_cache_dir
+        )
     result = run_silver_eval(
         factory,
-        HybridRetriever(factory, keyword_leg, dense_leg),
+        HybridRetriever(
+            factory, keyword_leg, dense_leg, reranker=reranker, rerank_pool=rerank_pool
+        ),
         mode=mode,  # type: ignore[arg-type]
         keyword_name=keyword_leg.name if keyword_leg else None,
         embedding_model=embedder.model if embedder else None,

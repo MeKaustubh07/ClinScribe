@@ -55,7 +55,7 @@ Leakage is when information about the answer reaches the system during a test. T
 1. **Candidate generation.** Top 50 from the keyword leg and top 50 from the dense leg, per facet query, with filters applied inside both SQL queries.
 2. **Fusion.** RRF with `k = 60`, implemented in about fifteen lines of Python with unit tests on hand-computed examples like the table above.
 3. **De-duplication.** Near-identical passages from different trials ("Pregnant or breastfeeding women") are grouped. One representative is kept and the group size is recorded as `support_count`: how many precedent trials use this criterion. The reviewer sees this number.
-4. **Reranking.** The top 50 fused candidates go to a cross-encoder. In development this is a small open model run locally. For final runs it is a managed rerank model on Amazon Bedrock. Both sit behind one `Reranker` interface.
+4. **Reranking.** The top 50 fused candidates go to a cross-encoder. It is a small open model run locally (`Xenova/ms-marco-MiniLM-L-6-v2`), behind a `Reranker` interface so another can be swapped in. No managed rerank model is offered in the project's cloud region (ADR 0005). Measured in week 3: exact recall@10 rose from 0.37 to 0.40 and on-topic top-10 lists from 87% to 97%, at about a second per search (ADR 0008).
 5. **Score floor and refusal.** If fewer than a set number of passages clear a minimum reranker score for a facet, the facet is marked "no precedent found" instead of being drafted from weak evidence.
 
 ### Filters used
@@ -80,7 +80,7 @@ All three are parameters of the retrieval call (`exclude_nct_ids`, `exclude_fami
 |---|---|---|
 | RRF | No tuning, no labels needed, robust | Weighted score sum (needs normalisation and a tuned weight), a learned fusion model (needs training data the project does not have) |
 | Rerank top 50 | Cost and latency grow linearly with candidates; 50 is a common knee | Rerank everything (slow, costly), no reranker (measured in the week 3 ablation) |
-| Managed reranker for final runs | No GPU to host | Self-hosting a cross-encoder on AWS (a GPU endpoint costs more than the rest of the system) |
+| A small local reranker on the CPU | No managed rerank model in the region; a small cross-encoder needs no GPU | A GPU endpoint for a large reranker (costs more than the rest of the system); reading 100 candidates (not distinguishably better at 10, about 70% slower) |
 | Report with and without family exclusion | Honest about near-duplicates | Reporting only the flattering number |
 
 The reranker is added in week 3 *after* the week 2 baseline exists, so its contribution is measured, not assumed. If it does not move recall@10 or context precision, the report says so.

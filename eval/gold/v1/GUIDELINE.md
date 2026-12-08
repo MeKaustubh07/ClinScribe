@@ -1,6 +1,8 @@
-# Annotation guideline (version 0, pilot)
+# Annotation guideline (version 1)
 
-This guideline is for labelling the **gold sections**: the real eligibility criteria of a trial, cleaned up so they can be used as the reference when measuring completeness. Version 0 is a pilot on ten trials. Expect it to change after you have used it; note every case where you were unsure.
+This guideline is for labelling the **gold sections**: the real eligibility criteria of a trial, cleaned up so they can be used as the reference when measuring completeness.
+
+Version 0 was piloted on ten trials (207 criteria). Version 1 keeps the same four judgements and adds the rules the pilot showed were missing. The changes are listed at the end. Note every case where you are unsure; that is how the next version improves.
 
 You are judging **text**, not medicine. You do not need to decide whether a criterion is clinically sensible, only what it says.
 
@@ -40,8 +42,16 @@ The facet is the topic. Use exactly one from this list:
 Rules for hard cases:
 
 - **Two topics in one criterion.** Choose the one the threshold or main condition is about. "LVEF ≤ 40% within 6 months" is `lvef`.
-- **A heading-like line** ("Patients must meet all of the following:") is `other`. Say so in `note`.
-- **Unsure between two.** Pick one and name the other in `note`. These cases are how the guideline improves.
+- **A list of unrelated conditions in one row** ("adrenal insufficiency, SIADH, cirrhosis or hyperthyroidism"). If no single topic covers most of it, use `other`, mark `atomic = n`, and name the topics in `note`.
+- **A treatment rule that mentions an organ.** "eGFR ≤ 25 must be on a stable dose of …" is `background_therapy`: the rule is about the treatment, and the kidney value only says who it applies to.
+- **A contraindication or allergy that lists reasons.** "Contraindication to beta-blockers (heart rate < 45, systolic pressure < 100)" is `allergy_contraindication`. If the row names an allergy *and* a separate disease ("severe hypersensitivity or severe hepatic impairment"), choose the disease and mark `atomic = n`.
+- **Hospital admission.** Admission *for heart failure* is `hf_diagnosis` (it defines the patient). Admission or a procedure for another heart event (heart attack, stroke, stent, bypass) is `recent_cv_event`.
+- **The cause of heart failure.** "Heart failure due to valve disease, amyloid, myocarditis …" is `valvular_structural` when one structural cause is named, and `hf_diagnosis` when the row is about the cause in general ("etiologies other than …").
+- **Hypertension that is not blood pressure in the arm.** Portal hypertension is `hepatic` (or `other` in a mixed list); pulmonary hypertension is `pulmonary`.
+- **Planned, not past.** "Planned major surgery" is `other`. `recent_cv_event` is for things that have already happened.
+- **A heading-like line** ("Patients must meet all of the following:", "At least one additional risk factor:") is `other`. Write `heading` in `note`: these rows are removed from the reference before completeness is measured, because no draft should be marked down for leaving out a heading.
+- **A procedural line** that is not about the patient's health ("Willing to attend all visits") is `other`. Write `procedural` in `note`.
+- **Unsure between two.** Pick one and name the other in `note`.
 
 ### 3. Are the facts correct?
 
@@ -51,7 +61,9 @@ Look at `proposed_facts` and the text.
 |---|---|
 | `y` | Every proposed fact is right, and no number with a clear meaning was left out. Also `y` when there are no numbers and none were proposed |
 | `n` | A proposed fact is wrong: wrong variable, operator, value or unit |
-| `missed` | The proposed facts are right, but a clear threshold in the text was not extracted |
+| `missed` | The proposed facts are right as far as they go, but a threshold **for one of the listed variables, with a number and a unit**, is in the text and was not extracted |
+
+`missed` does **not** mean "nothing was extracted". Most criteria have no number at all, and an empty proposal is then correct: write `y`. Before writing `missed`, check three things: the variable is in the list below, the text gives a number, and the text gives a unit (or the variable needs none, like NYHA class). If any of the three fails, the extractor was right to stay silent and the answer is `y`.
 
 Examples:
 
@@ -62,6 +74,12 @@ Examples:
 | Urine output ≤ 125 ml/hr | `heart_rate <= 125 bpm` | `n` |
 | History of stroke within 3 months | (none) | `y` (a time window is not one of our variables) |
 | Creatinine > 2.5 | (none) | `y` (no unit, so the extractor is right to stay silent) |
+| ALT or AST > 3 times the upper limit of normal | (none) | `y` (liver enzymes are not in the list) |
+| eGFR < 45 mL/min/1.73m2 | `egfr < 45 mL/min/1.73m2` | `y` (the unit simply continues past where the highlight ends) |
+| NYHA class greater than or equal to II | `nyha >= 2 class` | `y` (II and 2 are the same class) |
+| Creatinine clearance ≤ 50 cc/min | `egfr <= 50 mL/min` | `y` (clearance is filed under eGFR; cc and mL are the same volume) |
+| Creatinine > 3.0 mg/dL | `creatinine > 265.2 umol/L` | `y` (converted to the standard unit: 3.0 × 88.4) |
+| No hospitalisation in the past 6 months; LVEF ≤ 40% | `age <= 6 years` | `n` (a time window read as an age) |
 
 Only these variables count: LVEF, age, NYHA class, eGFR or creatinine clearance, creatinine, NT-proBNP, BNP, potassium, sodium, systolic and diastolic blood pressure, heart rate, haemoglobin, BMI, HbA1c.
 
@@ -78,6 +96,18 @@ Only these variables count: LVEF, age, NYHA class, eGFR or creatinine clearance,
 - Aim for about 20 seconds a row. Ten trials should take about two hours.
 - Keep a list of rules you wish the guideline had. Send it with the sheet.
 
-## What happens next
+## What the labels are used for
 
-Your answers measure three things: how often the parser files a criterion under the right heading, how accurate the fact extractor is, and how good the facet guesses are. Rows marked `atomic = n` show how often a second splitting step is needed. The guideline is then revised to version 1 and used for the remaining fifty trials.
+Your answers measure three things: how often the parser files a criterion under the right heading, how accurate the fact extractor is, and how good the facet guesses are. Rows marked `atomic = n` show how often a second splitting step is needed. The labelled criteria, minus the rows noted `heading` or `procedural`, become the reference a draft is compared with.
+
+## What changed from version 0
+
+The pilot results are in [the evaluation report](../../docs/reports/evaluation.md).
+
+| Change | Why |
+|---|---|
+| `missed` now has a three-part test, and says outright that an empty proposal is usually right | "Missed" was being read as "nothing extracted" |
+| Six worked examples added under facts: unit carried past the highlight, roman numerals, creatinine clearance, unit conversion, liver enzymes, a time window read as an age | Each was a question raised while checking the first hundred facts |
+| Nine facet rules added for hard cases | 51 of 207 proposed facets were corrected in the pilot; most fell into these cases |
+| `heading` and `procedural` notes | 10 of 207 rows were not criteria about the patient, and must not count against a draft |
+| Mixed lists are `other` with `atomic = n` | 16 of 207 rows held several conditions |

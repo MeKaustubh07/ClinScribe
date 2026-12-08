@@ -169,4 +169,48 @@ What this shows:
 - **About 1 rule in 13 holds several conditions.** These will need the claim-splitting step planned for week 4 before they can be matched one to one.
 - **About 1 line in 20 is not a rule at all** but a heading or a procedural note. They are harmless for search and would inflate the count of "reference criteria" in completeness scoring, so the evaluation should exclude them.
 
-The guideline will be revised to version 1 with these cases before the remaining fifty trials are labelled. In particular, "Numbers right?" will be reworded: "Missed" was easy to misread as "nothing was extracted" when it means "a real threshold was overlooked".
+The guideline has since been revised to version 1 with these cases (see its last section). In particular, "Numbers right?" was reworded: "Missed" was easy to misread as "nothing was extracted" when it means "a real threshold was overlooked".
+
+## Week 3 — Topic rules and reranking
+
+### Topic guesser, after the pilot corrections
+
+The 51 corrections from the pilot were used to revise the topic rules (`src/clinscribe/evaluation/facets.py`). Reproduce with `uv run python scripts/score_facets.py`.
+
+| | Agreement with the labelled topic |
+|---|---|
+| Rules used in the pilot | 156 of 207 (75.4%) |
+| Revised rules | 193 of 207 (93.2%) |
+
+**This is not a test result.** The rules were revised by looking at these same 207 criteria, so 93% is how well the rules fit the examples they were written from. The honest estimate comes from the next ten trials, which the rules have not seen; it will be reported here and is expected to be lower.
+
+The 14 remaining disagreements are mostly rows that hold several topics at once ("adrenal insufficiency, SIADH or cirrhosis"), where a first-match rule has no right answer, and distinctions that need the meaning of the sentence (a *planned* operation is not a *recent* event). They are left as they are: adding a rule for each would fit the examples without improving the method.
+
+### Reranker
+
+A reranker reads the query and each candidate passage together and re-orders the fused list. The model is `Xenova/ms-marco-MiniLM-L-6-v2`, an open cross-encoder run locally. Same 200 development trials and reference facts as the week 2 baseline; reproduce with `uv run clinscribe eval-retrieval --rerank --rerank-pool 50`.
+
+| Configuration | Concept@10 | Exact@10 | Exact@50 | Median / p95 latency |
+|---|---|---|---|---|
+| Hybrid, no reranker | 0.867 | 0.369 [0.337, 0.401] | 0.629 [0.597, 0.660] | 41 / 52 ms |
+| **Reranker reads 50 candidates** | 0.965 | **0.402** [0.369, 0.435] | 0.629 [0.597, 0.660] | 1,228 / 2,919 ms |
+| Reranker reads 100 candidates | 0.969 | 0.417 [0.385, 0.451] | 0.649 [0.616, 0.679] | 2,072 / 5,235 ms |
+| Ceiling | | 0.904 | 0.904 | |
+
+The baseline row differs in the third decimal from the week 2 table because the fact extractor was corrected in between (5,046 facts became 5,022).
+
+| Paired comparison | Exact@10 | Exact@50 |
+|---|---|---|
+| 50 candidates minus no reranker | +0.034 [+0.004, +0.062] | 0 |
+| 100 candidates minus no reranker | +0.049 [+0.018, +0.077] | +0.020 [+0.001, +0.038] |
+| 100 minus 50 candidates | +0.015 [−0.001, +0.032] | +0.020 [+0.001, +0.038] |
+
+What this shows:
+
+- **The gain is real and small.** About three to five more reference facts in every hundred have an exact precedent in the top 10.
+- **The reranker is good at topic, which is its job.** Top-10 lists that are on the right topic rise from 87% to 97%.
+- **It did not close the gap to the ceiling, and the reason is structural.** The query names the variable and describes the trial but does not contain the threshold. Several on-topic passages with different thresholds are equally relevant to it. Choosing among them is not something ranking can do; the drafting step handles it by showing the model the spread of thresholds and how many trials use each.
+- **It is expensive in time:** roughly 30 times slower per search at 50 candidates. Latency was measured on a laptop on battery with other programs running, so the absolute figures are an upper estimate.
+- **Decision:** keep the reranker at 50 candidates ([ADR 0008](../adr/0008-keep-the-reranker-at-50-candidates.md)). Doubling the pool is not distinguishably better at 10.
+
+Limits: the same as the week 2 baseline (numeric criteria only, automatic labels). One reranker model was tried. With exact@50 fixed by construction at a pool of 50, the comparison at 50 says nothing about that configuration.

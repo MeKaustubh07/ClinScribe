@@ -33,6 +33,7 @@ IMPLEMENTED_IN = {
     "R-010": "retrieval/keyword.py, retrieval/dense.py, retrieval/fusion.py, retrieval/hybrid.py",
     "R-011": "retrieval/filters.py",
     "R-012": "evaluation/registry.py, evaluation/silver.py, evaluation/stats.py",
+    "R-013": "retrieval/rerank.py, retrieval/hybrid.py",
 }
 
 

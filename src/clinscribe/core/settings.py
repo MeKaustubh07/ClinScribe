@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     embedder: str = "local"
     local_embedding_model: str = "BAAI/bge-small-en-v1.5"
     bedrock_embedding_model: str = "amazon.titan-embed-text-v2:0"
+    # The reranker is local only: no managed rerank model is offered in this region.
+    local_rerank_model: str = "Xenova/ms-marco-MiniLM-L-6-v2"
     aws_region: str = "ap-southeast-2"
     model_cache_dir: str = "data/models"
 

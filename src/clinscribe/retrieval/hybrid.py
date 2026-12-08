@@ -1,5 +1,7 @@
-"""The retriever the rest of the system calls: keyword + dense, fused, de-duplicated."""
+"""The retriever the rest of the system calls: keyword + dense, fused, de-duplicated,
+and optionally re-ordered by a reranker."""
 
+from dataclasses import replace
 from typing import Literal
 
 from sqlalchemy import text
@@ -9,6 +11,7 @@ from clinscribe.retrieval.dense import DenseSearch
 from clinscribe.retrieval.filters import sql_condition
 from clinscribe.retrieval.fusion import reciprocal_rank_fusion
 from clinscribe.retrieval.keyword import KeywordRetriever
+from clinscribe.retrieval.rerank import Reranker
 from clinscribe.retrieval.types import RetrievalFilters, ScoredPassage
 
 Mode = Literal["hybrid", "keyword", "dense"]
@@ -23,12 +26,16 @@ class HybridRetriever:
         *,
         candidates: int = 50,
         rrf_k: int = 60,
+        reranker: Reranker | None = None,
+        rerank_pool: int = 50,
     ) -> None:
         self._session_factory = session_factory
         self._keyword = keyword
         self._dense = dense
         self.candidates = candidates  # how many each leg contributes before fusion
         self.rrf_k = rrf_k
+        self.reranker = reranker
+        self.rerank_pool = rerank_pool  # how many fused candidates the reranker reads
 
     def search(
         self, query: str, filters: RetrievalFilters, k: int = 10, mode: Mode = "hybrid"
@@ -48,6 +55,9 @@ class HybridRetriever:
             return []
         rows = self._load(filters, [passage_id for passage_id, _, _ in fused])
 
+        # Without a reranker the fused order is final, so k is enough. With one, keep a
+        # larger pool: the reranker can only promote what it is given.
+        wanted = max(k, self.rerank_pool) if self.reranker else k
         results: list[ScoredPassage] = []
         seen_criteria: set[str] = set()
         for passage_id, score, ranks in fused:
@@ -62,9 +72,14 @@ class HybridRetriever:
                     support_count=row.support_count, ranks=ranks,
                 )
             )  # fmt: skip
-            if len(results) == k:
+            if len(results) == wanted:
                 break
-        return results
+        if self.reranker and results:
+            scores = self.reranker.scores(query, [r.text for r in results])
+            results = [replace(r, rerank_score=s) for r, s in zip(results, scores, strict=True)]
+            # sorted() is stable: equal scores keep their fused order
+            results = sorted(results, key=lambda r: -(r.rerank_score or 0.0))
+        return results[:k]
 
     def _load(self, filters: RetrievalFilters, passage_ids: list[str]) -> dict:
         """Passage rows, each with the number of allowed trials using the same criterion."""

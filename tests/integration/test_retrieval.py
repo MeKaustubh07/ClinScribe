@@ -13,6 +13,7 @@ from clinscribe.retrieval.embedder import HashEmbedder, embed_corpus
 from clinscribe.retrieval.filters import TrialMeta, matches
 from clinscribe.retrieval.hybrid import HybridRetriever
 from clinscribe.retrieval.keyword import BM25Keyword, PostgresKeyword
+from clinscribe.retrieval.rerank import OverlapReranker
 from clinscribe.retrieval.types import RetrievalFilters
 from tests.conftest import FakeRegistry, make_study
 
@@ -183,6 +184,60 @@ def test_hybrid_fuses_deduplicates_and_counts_support(session_factory, corpus):
         "LVEF 40%", RetrievalFilters(exclude_family_ids=frozenset({family})), k=10
     )
     assert next(r for r in filtered if r.text == "LVEF <= 40%").support_count == 1
+
+
+class _PreferPotassium:
+    """A reranker with an obvious opinion, so its effect on the order is unmistakable."""
+
+    name = "prefer-potassium"
+
+    def scores(self, query, texts):
+        return [1.0 if "potassium" in text.lower() else 0.0 for text in texts]
+
+
+@pytest.mark.req("R-013")
+def test_reranker_reorders_the_fused_list(session_factory, corpus):
+    legs = (BM25Keyword(session_factory), DenseSearch(session_factory, corpus))
+    plain = HybridRetriever(session_factory, *legs).search("LVEF potassium", RetrievalFilters())
+    reranked = HybridRetriever(session_factory, *legs, reranker=_PreferPotassium()).search(
+        "LVEF potassium", RetrievalFilters()
+    )
+
+    assert all(r.rerank_score is None for r in plain)
+    assert "potassium" in reranked[0].text.lower() and reranked[0].rerank_score == 1.0
+    # the reranker only re-orders: same passages, still one per criterion, same evidence
+    assert {r.passage_id for r in reranked} == {r.passage_id for r in plain}
+    assert {r.passage_id: r.support_count for r in reranked} == {
+        r.passage_id: r.support_count for r in plain
+    }
+    # ties keep the fused order
+    rest = [r.passage_id for r in reranked if r.rerank_score == 0.0]
+    assert rest == [r.passage_id for r in plain if r.passage_id in rest]
+
+
+@pytest.mark.req("R-013")
+def test_reranker_can_promote_from_beyond_the_requested_k(session_factory, corpus):
+    legs = (BM25Keyword(session_factory), DenseSearch(session_factory, corpus))
+    filters = RetrievalFilters()
+    plain = HybridRetriever(session_factory, *legs).search("LVEF 40%", filters, k=1)
+    assert "potassium" not in plain[0].text.lower()
+    # "potassium" is not in the query, so only the dense leg's long tail can supply it
+    promoted = HybridRetriever(session_factory, *legs, reranker=_PreferPotassium()).search(
+        "LVEF 40%", filters, k=1
+    )
+    assert "potassium" in promoted[0].text.lower()
+    # and a leakage guard still holds after reranking
+    guarded = HybridRetriever(session_factory, *legs, reranker=_PreferPotassium()).search(
+        "LVEF 40%", RetrievalFilters(exclude_nct_ids=frozenset({"NCT00000007"})), k=10
+    )
+    assert "NCT00000007" not in {r.nct_id for r in guarded}
+
+
+def test_overlap_reranker_scores_shared_words():
+    assert OverlapReranker().scores("LVEF below 40%", ["LVEF 40%", "potassium"]) == [
+        pytest.approx(2 / 3),
+        0.0,
+    ]
 
 
 @pytest.mark.req("R-010")

@@ -31,3 +31,4 @@ class ScoredPassage:
     score: float  # fused score (or the single leg's rank score)
     support_count: int  # how many allowed trials use this same criterion
     ranks: dict[str, int] = field(default_factory=dict)  # rank in each leg, 1 = best
+    rerank_score: float | None = None  # set only when a reranker re-ordered the list

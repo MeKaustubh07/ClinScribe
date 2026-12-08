@@ -29,6 +29,7 @@ Status is `implemented` (code and tests exist) or `planned` (with the week it is
 
 | ID | Requirement | Status |
 |---|---|---|
+| R-013 | An optional reranker re-orders the fused candidates; it can only re-order passages the filters allowed, never add one. | implemented |
 | R-020 | Drafts are produced by a fixed workflow with structured output; every claim cites retrieved passage IDs. | planned (week 3) |
 | R-021 | Where the corpus has no support, the draft says so instead of inventing a criterion. | planned (week 3) |
 | R-030 | Every claim receives a verdict of supported, uncertain or unsupported, from citation, numeric, operator, unit, polarity and entailment checks. | planned (week 4) |
