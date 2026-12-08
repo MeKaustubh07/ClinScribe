@@ -22,8 +22,11 @@ NUMBER = r"\d+(?:[.,]\d+)?"
 # Operator phrases, longest first so "greater than or equal to" wins over "greater than".
 _OPERATOR_WORDS: list[tuple[str, str]] = [
     (r"greater\s+than\s+or\s+equal\s+to|more\s+than\s+or\s+equal\s+to|equal\s+to\s+or\s+greater\s+than"
-     r"|equal\s+to\s+or\s+more\s+than|at\s+least|no\s+less\s+than|not\s+less\s+than|≥|>=|=>|≧", ">="),
+     r"|equal\s+to\s+or\s+more\s+than|equal\s+or\s+(?:greater|more|higher)\s+than"
+     r"|at\s+or\s+(?:above|over|greater\s+than|more\s+than|higher\s+than)"
+     r"|at\s+least|no\s+less\s+than|not\s+less\s+than|≥|>=|=>|≧", ">="),
     (r"less\s+than\s+or\s+equal\s+to|lower\s+than\s+or\s+equal\s+to|equal\s+to\s+or\s+less\s+than"
+     r"|equal\s+or\s+(?:less|lower)\s+than|at\s+or\s+(?:below|under|less\s+than|lower\s+than)"
      r"|at\s+most|no\s+more\s+than|not\s+more\s+than|no\s+greater\s+than|not\s+exceeding"
      r"|up\s+to|≤|<=|=<|≦", "<="),
     (r"greater\s+than|more\s+than|higher\s+than|above|over|exceeding|exceeds|>", ">"),
@@ -98,6 +101,18 @@ def _trailing_symbol(text: str) -> str:
     raise ValueError(f"not a trailing operator: {text!r}")
 
 
+# Measurements this extractor does not handle. A number after one of these belongs
+# to it, not to the variable named earlier: "eGFR<30, or ALT/AST>120" is not eGFR > 120.
+_OTHER_MEASUREMENT = re.compile(
+    r"\b(?:ALT|AST|ALP|GGT|ULN|INR|WBC|LDL|HDL|TSH|BUN|PCWP|MAP|QTc?|QRS|CK|CRP)\b"
+    r"|bilirubin|platelets?|ha?ematocrit|albumin|troponin|glucose|magnesium|calcium|urea"
+    r"|transaminase|pulse\s+pressure|wedge\s+pressure|cardiac\s+index",
+    re.IGNORECASE,
+)
+# "systolic minus diastolic blood pressure > 60" is about the difference, not either one.
+_ARITHMETIC_BEFORE = re.compile(r"\b(?:minus|difference\s+between|ratio\s+of)\b", re.IGNORECASE)
+
+
 def _window_after(text: str, end: int) -> str:
     """Text after a variable mention, cut at the next variable, sentence or clause end."""
     window = text[end : end + WINDOW]
@@ -105,6 +120,9 @@ def _window_after(text: str, end: int) -> str:
     next_variable = _ANY_VARIABLE.search(window, 1)
     if next_variable:
         cuts.append(next_variable.start())
+    other = _OTHER_MEASUREMENT.search(window)
+    if other:
+        cuts.append(other.start())
     clause_end = re.search(r";|\.\s+[A-Z]|\)\s*(?:or|and)\s", window)
     if clause_end:
         cuts.append(clause_end.start())
@@ -115,6 +133,8 @@ def extract_facts(text: str) -> list[Fact]:
     facts: list[Fact] = []
     for spec, regex in _VARIABLE_REGEX:
         for mention in regex.finditer(text):
+            if _ARITHMETIC_BEFORE.search(text[max(0, mention.start() - 45) : mention.start()]):
+                continue
             window = _window_after(text, mention.end())
             found = _facts_in_window(spec.name, window)
             if not found:
@@ -206,7 +226,7 @@ def _facts_before(variable: str, before: str) -> list[Fact]:
         return []
     fact = _make(
         variable, _operator_symbol(match["op"]), _number(match["num"]), None,
-        match["unit"], match.group(0),
+        match["unit"], match.group(0), before[match.end() :],
     )  # fmt: skip
     return [fact] if fact else []
 
@@ -240,6 +260,16 @@ def _nyha_facts(text: str) -> list[Fact]:
         classes = [_ROMAN[token] for token in re.findall(_CLASS, chain.group(0))]
         low, high = float(min(classes)), float(max(classes))
         span = " ".join(chain.group(0).split())
+        # "Class greater than or equal to II": the comparison is in words before the numeral
+        worded = re.search(
+            rf"({_OPERATOR_PATTERN})\s*(?:or\s+equal\s+to\s+)?$",
+            window[: chain.start()],
+            re.IGNORECASE,
+        )
+        if worded and low == high:
+            symbol = _operator_symbol(worded.group(1))
+            facts.append(Fact("nyha", symbol, low, None, "class", f"{worded.group(1)} {span}"))
+            continue
         # "NYHA II or more", "class III or higher"
         open_ended = re.match(
             r"\s*or\s+(?P<up>more|higher|greater|above|worse)|\s*or\s+(?P<down>less|lower|below|better)",

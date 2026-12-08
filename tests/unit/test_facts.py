@@ -77,6 +77,43 @@ def test_prefers_silence_to_a_guess(text):
     assert simple(text) == []
 
 
+# The seven errors found by the hand check of 100 facts (docs/reports/evaluation.md).
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("left ventricular ejection fraction equal or less than 40%", [("lvef", "<=", 40.0, None, "%")]),
+        ("ejection fraction at or lower than 45%", [("lvef", "<=", 45.0, None, "%")]),
+        ("LVEF at or above 50%", [("lvef", ">=", 50.0, None, "%")]),
+        ("New York Heart Association Class greater than or equal to II",
+         [("nyha", ">=", 2.0, None, "class")]),
+        ("NYHA class less than III", [("nyha", "<", 3.0, None, "class")]),
+        ("eGFR<30ml/min, or ALT/AST>120U/L.", [("egfr", "<", 30.0, None, "mL/min/1.73m2")]),
+        ("For newly enrolled infants <6 months of age: heart failure", []),
+        ("Bone age ≤ 11 years for boys, and ≤ 10 years for girls", []),
+    ],
+)  # fmt: skip
+def test_errors_found_by_the_hand_check(text, expected):
+    assert simple(text) == [pytest.approx(e) for e in expected]
+
+
+def test_pulse_pressure_is_not_read_as_diastolic_pressure():
+    text = (
+        "systolic blood pressure >140 mm Hg, and a diastolic blood pressure (less than or equal to) "
+        "95 mm Hg) and elevated pulse pressure (systolic blood pressure [SBP] minus diastolic "
+        "blood pressure [DBP] greater than 60 mm Hg)."
+    )
+    facts = simple(text)
+    assert ("sbp", ">", 140.0, None, "mmHg") in facts
+    assert not any(variable == "dbp" and value == 60.0 for variable, _, value, _, _ in facts)
+
+
+def test_two_thresholds_for_one_variable_are_still_both_read():
+    """The new stop at other measurements must not cost the ordinary double threshold."""
+    assert simple("Systolic blood pressure <90mmHg or >160mmHg") == [
+        ("sbp", "<", 90.0, None, "mmHg"), ("sbp", ">", 160.0, None, "mmHg"),
+    ]  # fmt: skip
+
+
 def test_raw_span_shows_where_the_fact_was_read():
     (fact,) = extract_facts("LVEF ≤ 40% within 6 months")
     assert fact.raw_span == "≤ 40%"

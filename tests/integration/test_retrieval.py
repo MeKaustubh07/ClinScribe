@@ -199,6 +199,30 @@ def test_embedding_is_resumable_and_per_model(session_factory, corpus):
     assert embed_corpus(session_factory, HashEmbedder(dimensions=32)) > 0  # a second model
 
 
+@pytest.mark.req("R-003", "R-010")
+def test_rebuild_keeps_embeddings_when_the_passages_are_unchanged(session_factory, corpus):
+    """Re-running fact extraction must not throw away minutes of embedding work."""
+    from sqlalchemy import text as sql
+
+    from clinscribe.ingestion.sync import rebuild_derived
+
+    def counts():
+        with session_factory() as session:
+            return (
+                session.scalar(sql("SELECT count(*) FROM passage_embedding")),
+                session.scalar(sql("SELECT count(*) FROM passage_fact")),
+            )
+
+    embeddings_before, facts_before = counts()
+    assert embeddings_before > 0 and facts_before > 0
+    with session_factory.begin() as session:
+        session.execute(sql("DELETE FROM passage_fact"))  # as if the extractor had changed
+
+    rebuild_derived(session_factory)
+
+    assert counts() == (embeddings_before, facts_before)
+
+
 @pytest.mark.req("R-012")
 def test_silver_eval_is_recorded_and_reproducible(session_factory, corpus):
     retriever = HybridRetriever(

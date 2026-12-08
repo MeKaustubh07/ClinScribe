@@ -41,7 +41,8 @@ VARIABLES: list[VariableSpec] = [
     ),
     VariableSpec(
         "age",
-        r"\bage[ds]?\b|\byears?\s+of\s+age\b|\byears?\s+old\b",
+        # "bone age" and "gestational age" are other measurements, not the patient's age
+        r"(?<!bone )(?<!gestational )\bage[ds]?\b|\byears?\s+of\s+age\b|\byears?\s+old\b",
         "years",
         {"years": _same},
         (0, 120),

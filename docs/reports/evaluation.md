@@ -64,7 +64,7 @@ The seven errors:
 
 Four further facts match the wording but are not conditions on the patient (an age that marks a sub-group, an age at diagnosis, the size range of a belt, an age listed as a risk factor). They are counted as correct here because the extraction matches the text. Counted as errors, precision would be 89%. Telling such cases apart needs an understanding of the sentence that rules do not have, and is left to the entailment check in week 4.
 
-These errors will be fixed and each sentence added as a test. The recorded figure stays at 93%, because it describes the extractor as it was when the sample was drawn.
+All seven have since been fixed, and each sentence is now a test. Across the corpus the fixes removed 42 extracted facts and added 18 (5,046 before, 5,022 after): mostly `<` corrected to `<=`, and ages that were really months, days or bone age no longer extracted. The recorded figure stays at 93%, because it describes the extractor as it was when the sample was drawn.
 
 An informal read of an earlier 100-fact sample during development found four clear errors, about ten that could not be judged from the visible text, and the rest correct. Three of the four were fixed and now have tests:
 
@@ -147,7 +147,26 @@ This is a finding against expectation. Sister trials do share criteria word for 
 - **A small local embedding model was used.** Amazon Titan embeddings will be run as a second configuration for comparison once cloud access is set up.
 - **Concept recall is close to saturated** and mostly shows that the query contains the variable's name. Exact recall is the informative measure.
 
-### Human labelling
+### Pilot labelling: ten trials, 207 rules
 
-A two-page annotation guideline and a pre-filled sheet for ten pilot trials (207 criteria) are in [`eval/gold/v1/`](../../eval/gold/v1/). They are not yet labelled.
+The labelled file is [`eval/gold/v1/pilot_sections.csv`](../../eval/gold/v1/pilot_sections.csv), following the [annotation guideline](../../eval/gold/v1/GUIDELINE.md).
 
+**How the labels were produced.** The developer labelled all 207 rules first. The project owner then reviewed every rule individually, in about 37 minutes, with the first labels visible, and changed none. The file records both roles in `first_label_by` and `reviewed_by`. Reviewing with the first labels visible tends to raise agreement compared with labelling blind, so this is a reviewed set, not two independent readings. Neither person is a clinician; the labels concern what the text says.
+
+| Question | Result | What it measures |
+|---|---|---|
+| Filed under the right heading (inclusion or exclusion) | 206 of 207 (99.5%) | The parser's heading detection |
+| Topic guess accepted | 156 of 207 (75.4%) | The rule-based topic guesser |
+| Numbers handled correctly | 200 of 207 (96.6%): 6 thresholds missed, 1 extracted wrongly | The fact extractor, on every rule including those with no numbers |
+| A single condition | 191 of 207 (92.3%); 16 hold several conditions | How often a rule needs further splitting |
+| Heading-like or procedural lines kept as rules | 10 of 207 (4.8%) | Noise the parser lets through |
+
+What this shows:
+
+- **Heading detection is reliable.** The one error is a requirement ("women … will be required to use adequate contraception") that the sponsor listed under exclusion, so the parser followed the record faithfully.
+- **The topic guesser is the weakest part: a quarter of its guesses were changed.** Common causes: a keyword that misleads ("adrenal" contains "renal"; "portal hypertension" read as blood pressure), a broad word matching first ("cardiomyopathy" sending structural disease to the diagnosis topic), and gaps in the topic list itself (prohibited medicines, planned surgery and compliance have no home and went to "other"). The drafting workflow in week 3 uses topics to decide what to search for, so this needs improving before then.
+- **Missed thresholds are mostly unusual wording:** a decimal comma ("1,73"), "ventricular rate" for heart rate, ">18 years" with no word "age", "at 180 mmHg or above". One was extracted wrongly: "above/equal 18.0 and below/equal 29.9" became BMI ≤ 18.
+- **About 1 rule in 13 holds several conditions.** These will need the claim-splitting step planned for week 4 before they can be matched one to one.
+- **About 1 line in 20 is not a rule at all** but a heading or a procedural note. They are harmless for search and would inflate the count of "reference criteria" in completeness scoring, so the evaluation should exclude them.
+
+The guideline will be revised to version 1 with these cases before the remaining fifty trials are labelled. In particular, "Numbers right?" will be reworded: "Missed" was easy to misread as "nothing was extracted" when it means "a real threshold was overlooked".

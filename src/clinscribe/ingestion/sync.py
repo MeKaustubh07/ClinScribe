@@ -216,29 +216,58 @@ def _derive(session: Session, record: StudyRecord, digest: str) -> None:
             )
         )  # fmt: skip
         session.flush()
-        for fact in extract_facts(item.text):
-            session.add(
-                PassageFact(
-                    passage_id=passage_id, raw_hash=digest, variable=fact.variable,
-                    operator=fact.operator, value=fact.value, value_high=fact.value_high,
-                    unit=fact.unit, raw_span=fact.raw_span,
-                )
-            )  # fmt: skip
+        _add_facts(session, passage_id, digest, item.text)
+
+
+def _add_facts(session: Session, passage_id: str, digest: str, passage_text: str) -> None:
+    for fact in extract_facts(passage_text):
+        session.add(
+            PassageFact(
+                passage_id=passage_id, raw_hash=digest, variable=fact.variable,
+                operator=fact.operator, value=fact.value, value_high=fact.value_high,
+                unit=fact.unit, raw_span=fact.raw_span,
+            )
+        )  # fmt: skip
 
 
 def rebuild_derived(session_factory: sessionmaker[Session]) -> int:
-    """Re-derive trials, passages and facts from the stored raw records. No network.
+    """Re-derive passages and facts from the stored raw records. No network.
 
     Run this after the parser or the fact extractor changes: raw records are
     unchanged, so a normal sync would skip them. Returns the number of trials rebuilt.
+
+    Where a trial's passages come out the same as before (the usual case after a
+    change to the fact extractor), the passage rows are kept and only their facts
+    are replaced. That matters because embeddings hang off passage rows: deleting a
+    passage deletes its embedding, and re-embedding the corpus takes minutes.
     """
     with session_factory() as session:
         current = session.execute(select(Trial.nct_id, Trial.current_hash)).all()
     for nct_id, digest in current:
         with session_factory.begin() as session:
             raw = session.get_one(RawStudy, (nct_id, digest))
-            session.execute(
-                delete(Passage).where(Passage.nct_id == nct_id, Passage.raw_hash == digest)
+            record = StudyRecord.from_api(raw.payload)
+            parsed = parse_criteria(record.eligibility_criteria)
+            fresh = sorted(
+                (item.passage_id(nct_id), item.kind, item.text) for item in parsed.passages
             )
-            _derive(session, StudyRecord.from_api(raw.payload), digest)
+            stored = session.execute(
+                select(Passage.id, Passage.kind, Passage.text)
+                .where(Passage.nct_id == nct_id, Passage.raw_hash == digest)
+                .order_by(Passage.id)
+            ).all()
+            if [tuple(row) for row in stored] == fresh:
+                session.execute(
+                    delete(PassageFact).where(
+                        PassageFact.raw_hash == digest,
+                        PassageFact.passage_id.in_([passage_id for passage_id, _, _ in fresh]),
+                    )
+                )
+                for passage_id, _, passage_text in fresh:
+                    _add_facts(session, passage_id, digest, passage_text)
+            else:
+                session.execute(
+                    delete(Passage).where(Passage.nct_id == nct_id, Passage.raw_hash == digest)
+                )
+                _derive(session, record, digest)
     return len(current)
