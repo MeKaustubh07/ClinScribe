@@ -1,101 +1,101 @@
-passage_id,variable,operator,value,value_high,unit,raw_span,passage_text,correct_y_n,note
-NCT05642507:inc:4,lvef,<=,40,,%,≤40%,LVEF ≤40% by TTE more than 6 months before screening and again at screening (screening measurement confirmed by echocardiography core lab).,"",""
-NCT03027375:inc:5,lvef,<=,40,,%,≤40%,a documented left ventricular ejection fraction (LVEF) ≤40% and a serum NT-proBNP level ≥450 pg/ml;,"",""
-NCT01870778:inc:5,age,>=,75,,years,≥ 75,"B-type natriuretic peptide (BNP) ≥500 pg/mL or N-terminal (NT)-proBNP ≥2000 pg/mL; for patients ≥ 75 years of age or with current atrial fibrillation (at the time of randomization), BNP ≥ 750 pg/mL or NT-proBNP ≥ 3,000 pg/mL","",""
-NCT04705987:inc:4,age,>,18,,years,over 18 years,Age over 18 years.,"",""
-NCT05887271:inc:3,bmi,>=,30,,kg/m2,≥30kg/m2,"Obesity (BMI ≥30kg/m2 if white European or ≥27kg/m2 if Asian, Middle Eastern or Black ethnicity)","",""
-NCT04986202:inc:3,nyha,range,2,4,class,II-IV,"Documented stable symptomatic HF (New York Heart Association Class II-IV) for at least 1 month at Screening (Visit 1) (transient HF in the setting of an MI does not qualify), with a medical history of typical symptoms of HF and receiving optimal therapy for HF as determined by the health-care physician.","",""
-NCT00843986:inc:5,sbp,>=,100,,mmHg,>= 100 mmHg,Systolic blood pressure >= 100 mmHg to < 180 mmHg at time of start of study drug,"",""
-NCT04435626:inc:6,bnp,>=,100,,pg/mL,≥100 pg/mL,n-terminal prohormone B-type natriuretic peptide (NT-proBNP) ≥300 pg/mL (BNP ≥100 pg/mL) in sinus rhythm and patient does not have an ongoing diagnosis of paroxysmal atrial fibrillation or NT-proBNP ≥900 pg/mL (BNP ≥300 pg/mL) in atrial fibrillation (or if atrial fibrillation status is unknown or if patient has an ongoing diagnosis of paroxysmal atrial fibrillation) for participants obtained at the following time:,"",""
-NCT01131637:exc:11,potassium,<,3.2,,mmol/L,<3.2 mmol/L,Serum potassium <3.2 mmol/L or >5.5 mmol/L.,"",""
-NCT05330013:inc:8,nt_probnp,>,300,,pg/mL,> 300pg/mL,NT-proBNP > 300pg/mL,"",""
-NCT05277415:inc:3,nt_probnp,>,300,,pg/mL,> 300 ng/L,NT-proBNP > 300 ng/L,"",""
-NCT07399587:inc:4,lvef,<,35,,%,<35%,Diagnosed with NYHA Class III Heart Failure with LVEF<35%,"",""
-NCT00103519:inc:2,nyha,range,3,4,class,III or IV,NYHA class III or IV CHF,"",""
-NCT00841958:inc:2,age,range,21,75,years,21-75 years,Age 21-75 years.,"",""
-NCT07857772:exc:5,egfr,<,20,,mL/min/1.73m2,< 20 mL/min/1.73m2,eGFR < 20 mL/min/1.73m2 at screening.,"",""
-NCT01858480:exc:4,potassium,>,5.7,,mmol/L,>5.7,"serum potassium level <3.5 milliequivalent per liter or >5.7 milliequivalent per liter, or a serum sodium level <130 milliequivalent per liter at Screening;","",""
-NCT06597019:inc:1,age,<,12,,years,<12,"Male or female participants, 6 to <12 years of age at screening","",""
-NCT01439789:exc:7,sbp,>,160,,mmHg,>160mmHg,Systolic blood pressure <90mmHg or >160mmHg.,"",""
-NCT04128891:inc:11,nt_probnp,>,200,,pg/mL,>200 pg/ml,Heart failure hospitalization (defined as heart failure listed as the major reason for hospitalization) within 9 months prior to screening visit and NT-proBNP >200 pg/ml for patients not in atrial fibrillation or >600 pg/ml for patients in atrial fibrillation during initial screening,"",""
-NCT00280254:inc:3,lvef,<,40,,%,less than 40%,"echocardiography-based left ventricular ejection fraction equal or less than 40%, and","",""
-NCT06435156:inc:6,nt_probnp,>=,125,,pg/mL,≥125 ng/L,"NT-proBNP ≥250ng/L for those in atrial fibrillation/flutter, ≥125 ng/L for those in all other rhythms or","",""
-NCT00358215:inc:1,nyha,range,2,4,class,"II, III, or IV","Heart failure of at least 3 months duration and of New York Heart Association (NYHA) class II, III, or IV","",""
-NCT00384657:inc:3,hemoglobin,<,12,,g/dL,< 12g/dL,"mild to moderate anemia: hemoglobin levels < 12g/dL (mean value of three measurements within the last 8 weeks, separated from each other by at least one week) and stable (at least three measurements within the last 8 weeks; the difference between the highest and the lowest value should be less than 1.5g/dL);","",""
-NCT00132977:inc:2,nyha,=,3,,class,III,"Have advanced HF with a New York Heart Association (NYHA) Classification of III, despite receiving optimal pharmacological therapy.","",""
-NCT01150175:inc:1,age,range,18,80,years,18-80,Age 18-80 years old,"",""
-NCT04252937:exc:8,sbp,<,100,,mmHg,<100 mmHg,Systolic blood pressure at enrolment <100 mmHg or >180 mmHg;,"",""
-NCT04551222:exc:17,egfr,<,30,,mL/min/1.73m2,<30 ml/min,Creatinine clearance (eGFR) <30 ml/min.,"",""
-NCT04707352:exc:4,sbp,<,95,,mmHg,<95 mmHg,Symptomatic hypotension or systolic blood pressure (SBP) <95 mmHg on 2 consecutive measurements at screening.,"",""
-NCT00384657:inc:1,lvef,<,40,,%,less than 40%,"persistent severe CHF: functional class NYHA III (marked limitation of physical activity - comfortable at rest, but less than ordinary activity results in shortness of breath and/or fatigue16); left ventricular ejection fraction (echocardiography) less than 40%; functional and systolic dysfunction criteria must be stable at two different examinations one month apart;","",""
-NCT03254485:inc:12,bmi,>,30,,kg/m2,>30 kg/m2,Body mass index (BMI) >30 kg/m2,"",""
-NCT07288749:exc:5,egfr,<,45,,mL/min/1.73m2,<45 ml/min,"Chronic kidney disease stage 3b or more advanced renal impairment (i.e., estimated glomerular filtration rate [eGFR]/creatinine clearance [CrCl] <45 ml/min);","",""
-NCT06929806:inc:4,lvef,<=,45,,%,45% or less,Have left ventricle (chamber) ejection fraction (pumping ability) that is 45% or less,"",""
-NCT00252187:exc:12,lvef,>,35,,%,> 35%,LVEF > 35% by within 24 months of screening.,"",""
-NCT00351221:inc:5,age,<=,10,,years,≤ 10 years,"Bone age ≤ 11 years for boys, and ≤ 10 years for girls","",""
-NCT00001402:inc:1,lvef,<=,40,,%,less than or equal to 40%,Left ventricular ejection fraction by radionuclide angiography of less than or equal to 40%.,"",""
-NCT02717507:inc:3,age,<,22,,years,< 22,Patient must have a lifetime cumulative anthracycline dose of >= 250 mg/m^2 DOXOrubicin equivalent without the protection of dexrazoxane (Zinecard) therapy; the anthracycline dose threshold must be met as part of the treatment of a cancer that was diagnosed at < 22 years of age,"",""
-NCT00051285:inc:7,lvef,<=,30,,%,less than or equal to 30%,LVEF of less than or equal to 30%,"",""
-NCT07643818:inc:1,age,>=,18,,years,≥18 years,Age ≥18 years.,"",""
-NCT00957034:exc:9,sbp,>,180,,mmHg,> 180 mmHg,Systolic blood pressure > 180 mmHg or diastolic blood pressure > 100 mmHg,"",""
-NCT04564742:exc:2,lvef,<=,40,,%,≤40 %,"Chronic symptomatic HF with a prior HHF within the last year and known reduced ejection fraction (LVEF≤40 %), documented before the current MI hospitalization","",""
-NCT00387621:inc:10,lvef,>,50,,%,greater than 50%,ejection fraction of greater than 50% with moderate or severe diastolic dysfunction as assessed by Doppler echocardiography,"",""
-NCT06143566:exc:1,egfr,<,25,,mL/min/1.73m2,< 25,eGFR < 25,"",""
-NCT01614652:inc:23,creatinine,>,221,,umol/L,> 2.5mg/dl,"Hemoglobin < 10 g/dl (female), < 12 g/dl (male) or Creatinine > 2.5mg/dl.","",""
-NCT01644331:exc:4,sbp,<,90,,mmHg,<90mmHg,Systolic Blood Pressure (SBP)<90mmHg,"",""
-NCT03928158:inc:5,bmi,>,30,,kg/m2,> 30 kg/m²,Body mass index (BMI) > 30 kg/m²,"",""
-NCT00274326:inc:2,sodium,range,115,132,mmol/L,between 115 and 132 mmol/L,Dilutional Hyponatremia with serum sodium between 115 and 132 mmol/L,"",""
-NCT00405639:exc:9,creatinine,>,265.2,,umol/L,> 3.0 mg/dL,Serum creatinine of > 3.0 mg/dL,"",""
-NCT00126425:inc:1,nyha,range,2,3,class,II or III,Study subjects must be adults with an established diagnosis of heart failure (New York Heart Association Class II or III) and reduced left ventricular ejection fraction (LVEF) (≤ 35%) or be healthy volunteers without heart disease.,"",""
-NCT03418233:inc:3,lvef,<=,45,,%,≤45%,Substantial chronic ischemic myocardial injury as demonstrated by LVEF ≤45% by SPECT and the clinical stage of NYHA II or III,"",""
-NCT06383390:inc:10,bmi,>=,27,,kg/m2,≥27.0,A Body Mass Index of ≥27.0 kilograms per meter squared (kg/m^2),"",""
-NCT04633005:exc:1,age,<,18,,years,< 18,Age < 18,"",""
-NCT06215586:inc:7,nt_probnp,>=,300,,pg/mL,≥ 300 pg/mL,Has NT-proBNP level ≥ 300 pg/mL at the time of Screening. Patients with atrial fibrillation or flutter at the time of Screening are required to have an NT proBNP level of ≥500 pg/mL at the time of Screening;,"",""
-NCT03532802:exc:10,sbp,<,100,,mmHg,< 100 mmHg,Systolic blood pressure < 100 mmHg,"",""
-NCT07223242:inc:9,bmi,>=,28,,kg/m2,>=28,BMI >=28 (for randomization in phase II),"",""
-NCT06556810:inc:8,lvef,<,40,,%,<40%,The patient has a prior documentation of impaired left ventricular systolic function (left ventricular ejection fraction <40%) at most recent assessment by any imaging modality (within 12 months).,"",""
-NCT01599117:exc:15,heart_rate,>,100,,bpm,greater than 100bpm,Resting heart rate (HR) greater than 100bpm,"",""
-NCT01467232:exc:4,heart_rate,<=,40,,bpm,≤40,"Hemodynamically unstable patients, as defined by heart rate ≤40/min or ≥100/min, and/or systolic blood pressure <90 mmHg or ≥200 mmHg, and/or ongoing need for intravenous inotropic or vasopressor medications.","",""
-NCT01131637:exc:12,sbp,>,160,,mmHg,>160mmHg,Systolic blood pressure <90mmHg or >160mmHg.,"",""
-NCT02901184:inc:6,bnp,>,100,,pg/mL,>100 pg/mL,most recent NT-proBNP >300 ng/L (or BNP>100 pg/mL) in sinus rhythm at time of blood sampling; adjustments may be made for BMI according to table 3.,"",""
-NCT05676684:inc:4,nyha,range,2,4,class,II-IV,NYHA Class II-IV,"",""
-NCT00702156:inc:1,nyha,range,2,3,class,II or III,symptomatic NYHA II or III chronic heart failure,"",""
-NCT02271230:inc:1,age,>=,50,,years,50 or older,Men aged 50 or older or women aged 55 or older,"",""
-NCT03593317:inc:3,lvef,>,40,,%,>40%,Left Ventricular Ejection Fraction >40%,"",""
-NCT01028170:inc:22,heart_rate,>,120,,bpm,>120 beats/min,Tachycardia (heart rate>120 beats/min.),"",""
-NCT04782245:exc:8,egfr,<,30,,mL/min/1.73m2,< 30 ml/min/1.73 m2,"Glomerular filtration rate < 30 ml/min/1.73 m2, according to CKD-EPI formula","",""
-NCT01192373:inc:1,lvef,<,45,,%,lower than 45%,ejection fraction at or lower than 45%,"",""
-NCT00302250:inc:2,dbp,>,60,,mmHg,greater than 60 mm Hg,"Diagnosed with systolic hypertension (systolic blood pressure >140 mm Hg and (less than or equal to) 200 mm Hg, and a diastolic blood pressure (less than or equal to) 95 mm Hg) and elevated pulse pressure (systolic blood pressure [SBP] minus diastolic blood pressure [DBP] greater than 60 mm Hg).","",""
-NCT00288730:inc:3,sbp,>=,90,,mmHg,>= 90 mm Hg,"documentation of pulmonary capillary wedge pressure (PCWP) >= 18 mm Hg, Cl <= 2.7 mL/min/m² and systolic blood pressure >= 90 mm Hg with consistent baseline hemodynamic measurements.","",""
-NCT03015402:exc:1,age,<,18,,years,less than 18 years,Age less than 18 years;,"",""
-NCT02742129:inc:15,bmi,range,20,40,kg/m2,20-40 kg/m2,6. Peak VO2 ≤75% predicted with peak respiratory exchange ratio≥1.0 CPET Normal Values for Peak VO2* Criteria (ml/kg/min) 7. No chronic nitrate therapy or not using intermittent sublingual nitroglycerin (requirement for >1 SL nitroglycerin per week) within last 7 days 8. No daily use of phosphodiesterase 5 inhibitors or soluble guanylyl cyclase activators and willing to withhold prn use of phosphodiesterase 5 inhibitors for duration of study 9. Ambulatory (not wheelchair / scooter dependent) 10. Body size allows wearing of the accelerometer belt as confirmed by ability to comfortably fasten the test belt provided for the screening process (belt designed to fit persons with BMI 20-40 kg/m2 but belt may fit some persons outside this range) 11. Willingness to wear the accelerometer belt for the duration of the trial 12. Willingness to provide informed consent,"",""
-NCT03370887:exc:2,bmi,>,35,,kg/m2,> 35 kg/m2,"1. Involvement in the planning and/or conduct of the study (applies to both AstraZeneca staff and/or staff at the study site) 2. Previous randomisation in the present study 3. Participation in another clinical study with an investigational product during the last 3 months 4. BMI > 35 kg/m2 OR poor image window for echocardiography 5. Need for CABG emergency operation. (Emergency operation is defined as significant symptom status worsening in CAD, such as crescendo angina, unstable angina or ACS requiring rescheduling the revascularization. CAD should be stable at least 3 months prior to Visit 3.) 6. History of ventricular arrhythmia (≥ Lown III) without Implantable Cardiac Defibrillator (ICD) History of any clinically significant disease or disorder which, in the opinion of the PI, may either put the patient at risk because of participation in the study, or influence the results or the patient's ability to participate in the study 8. Severe co-morbidities that can interfere with the execution of the study, interpretation of study results or affect the safety of the patient, in judgement of the investigator 9. eGFR ≤ 30 mL/min (derived from creatinine clearance, calculated by local lab) 10. For CFVR (Visit 1) and sMBF (Visit 2) measurement:","",""
-NCT02057406:inc:3,nyha,=,2,,class,II,New York Heart Association Class greater than or equal to II,"",""
-NCT02808585:inc:3,bmi,<=,45,,kg/m2,≤ 45 kg/m2,"Body mass index ≥ 18 kg/m2 and ≤ 45 kg/m2,","",""
-NCT03387215:inc:1,nyha,range,2,3,class,II-III,NYHA class II-III heart failure,"",""
-NCT01315223:inc:1,nyha,range,2,4,class,II-IV,"Patients suffering from CHF, NYHA II-IV class","",""
-NCT01920711:inc:3,nyha,range,2,4,class,II-IV,Current symptom(s) of HF (NYHA class II-IV),"",""
-NCT07192952:inc:4,age,<,6,,years,<6,"For newly enrolled infants <6 months of age: Heart failure (HF) etiologies include congenital heart defects (CHD) with biventricular physiology and systemic LV; idiopathic cardiomyopathy (CM); familial/inherited and/or genetic CM; history of myocarditis (diagnosis of an acute episode at least 3 months prior to treatment assignment); neuromuscular disorder; inborn error of metabolism; mitochondrial disorder; acquired (chemotherapy, iatrogenic, infection, rheumatic, or nutritional); ischemic (e.g., Kawasaki disease and postoperative HF); LV noncompaction.","",""
-NCT00624442:exc:15,egfr,<=,35,,mL/min/1.73m2,≤ 35 ml/min/1.73 m2,Patient has an Modification of Diet in Renal Disease (MDRD) estimate of Glomerular Filtration Rate (GFR) ≤ 35 ml/min/1.73 m2,"",""
-NCT04992832:exc:4,egfr,>,120,,mL/min/1.73m2,>120,"eGFR<30ml/min, or ALT/AST>120U/L.","",""
-NCT03037931:inc:8,bnp,>,200,,pg/mL,>200 pg/mL,Either documented hospitalization for heart failure within 12 months of enrollment or elavated N-terminal-pro-brain natriuretic peptide (NT-proBNP) within 90 days of randomization. a. For patients in normal sinus rhythm: N-terminal-pro-brain natriuretic peptide (NT- proBNP) > 600 pg/mL (or BNP >200 pg/mL) . b . For patients in atrial fibrillation: NT-proBNP >1000 pg/mL (or BNP >400 pg/mL) .,"",""
-NCT02457260:inc:5,lvef,>,40,,%,>40%,"HFpEF patients LVEF>40%, may include E/E' >8, left atrial size>40 mL/m2","",""
-NCT02966028:exc:9,dbp,>,100,,mmHg,> 100 mmHg,Uncontrolled hypertension defined as any 2 or more consecutive post-dialysis diastolic blood pressure (DBP) > 100 mmHg within the last 2 months proximal to screening expected survival < 2 years in the Investigator's medical opinion,"",""
-NCT00375817:inc:4,age,<=,75,,years,<=75,>=18 and <=75 years old,"",""
-NCT02932566:inc:2,age,>=,40,,years,40 years or older,Male or female; aged 40 years or older.,"",""
-NCT00052026:exc:8,sbp,>,75,,mmHg,> 75 mm Hg,"Unacceptable blood pressures and heart rates. Sitting (supine in infants) systolic blood pressure must be > 85 mm Hg in teens, > 75 mm Hg in school-aged children, and > 65 mm Hg in infants (12). Resting heart rate must be greater than the 2nd percentile for age (13).","",""
-NCT02052427:inc:3,nyha,range,2,3,class,II or III,CCS Angina Functional Class II-IV and/or NYHA Stages of Heart Failure Class II or III,"",""
-NCT00462670:exc:9,sbp,>,90,,mmHg,exceeding 90 mmHg,Patients with supine systolic blood pressure exceeding 90 mmHg,"",""
-NCT07288398:inc:1,age,>=,18,,years,≥18,"Men or women, ≥18 to 85 years of age","",""
-NCT06837623:inc:5,nt_probnp,>=,365,,pg/mL,≥365 pg/mL,"N-terminal pro-B-type natriuretic peptide (NT-proBNP) ≥125 pg/mL at baseline (patients with atrial fibrillation at baseline NT-proBNP ≥365 pg/mL), or objective evidence of systemic or pulmonary congestion.","",""
-NCT00119691:inc:2,egfr,<=,50,,mL/min/1.73m2,=< 50,Admission estimated creatinine clearance =< 50 cc/min.,"",""
-NCT03296813:inc:5,age,>=,18,,years,≥ 18,≥ 18 years of age,"",""
-NCT01061580:exc:21,hba1c,>,8.5,,%,> 8.5%,Patients with HGB A1C > 8.5%,"",""
-NCT01786512:exc:5,dbp,>,90,,mmHg,> 90 mmHg,Systolic blood pressure > 160 mmHg or < 90 mmHg or diastolic blood pressure > 90 mmHg,"",""
-NCT03554291:inc:3,nyha,range,2,4,class,"II, III, or IV","NYHA Functional Class II, III, or IV at screening","",""
-NCT07221851:inc:1,age,<,18,,years,<18 years,"Chronological age between ≥2 and <18 years, at start of screening.","",""
-NCT02299726:inc:4,nt_probnp,>,1200,,pg/mL,> 1200 pg/mL,BNP > 300 pg/mL and/or NT-ProBNP > 1200 pg/mL by local laboratory,"",""
-NCT00462670:exc:10,creatinine,>,265.2,,umol/L,exceeding 3.0 mg/dL,"Subjects with any of following abnormal laboratory values: (1)Total bilirubin exceeding 3.0 mg/dL, (2)serum creatinine exceeding 3.0 mg/dL, (3)serum sodium exceeding 147 mEq/L, (4)serum potassium exceeding 5.5 mEq/L","",""
-NCT00745316:exc:5,sbp,>,170,,mmHg,>170,Sustained systolic blood pressure >170 or <90 mmHg,"",""
-NCT00176332:inc:1,nyha,range,3,4,class,III or IV,chronic heart failure (NYHA class III or IV),"",""
-NCT05252624:exc:4,age,>=,55,,years,≥55,"Type 2 diabetic patients with ASCVD or high-risk cardiovascular risk factors (ASCVD includes acute coronary syndrome, stable coronary heart disease, revascularization, ischemic cardiomyopathy, ischemic stroke, transient ischemic attack, peripheral atherosclerotic disease. High-risk cardiovascular risk factors include age ≥55 years old, coronary artery/carotid artery/lower extremity artery stenosis >50%, or left ventricular hypertrophy)","",""
+passage_id,variable,operator,value,value_high,unit,raw_span,passage_text,first_pass_y_n,correct_y_n,note
+NCT05642507:inc:4,lvef,<=,40,,%,≤40%,LVEF ≤40% by TTE more than 6 months before screening and again at screening (screening measurement confirmed by echocardiography core lab).,y,y,
+NCT03027375:inc:5,lvef,<=,40,,%,≤40%,a documented left ventricular ejection fraction (LVEF) ≤40% and a serum NT-proBNP level ≥450 pg/ml;,y,y,
+NCT01870778:inc:5,age,>=,75,,years,≥ 75,"B-type natriuretic peptide (BNP) ≥500 pg/mL or N-terminal (NT)-proBNP ≥2000 pg/mL; for patients ≥ 75 years of age or with current atrial fibrillation (at the time of randomization), BNP ≥ 750 pg/mL or NT-proBNP ≥ 3,000 pg/mL",y,y,
+NCT04705987:inc:4,age,>,18,,years,over 18 years,Age over 18 years.,y,y,
+NCT05887271:inc:3,bmi,>=,30,,kg/m2,≥30kg/m2,"Obesity (BMI ≥30kg/m2 if white European or ≥27kg/m2 if Asian, Middle Eastern or Black ethnicity)",y,y,
+NCT04986202:inc:3,nyha,range,2,4,class,II-IV,"Documented stable symptomatic HF (New York Heart Association Class II-IV) for at least 1 month at Screening (Visit 1) (transient HF in the setting of an MI does not qualify), with a medical history of typical symptoms of HF and receiving optimal therapy for HF as determined by the health-care physician.",y,y,
+NCT00843986:inc:5,sbp,>=,100,,mmHg,>= 100 mmHg,Systolic blood pressure >= 100 mmHg to < 180 mmHg at time of start of study drug,y,y,
+NCT04435626:inc:6,bnp,>=,100,,pg/mL,≥100 pg/mL,n-terminal prohormone B-type natriuretic peptide (NT-proBNP) ≥300 pg/mL (BNP ≥100 pg/mL) in sinus rhythm and patient does not have an ongoing diagnosis of paroxysmal atrial fibrillation or NT-proBNP ≥900 pg/mL (BNP ≥300 pg/mL) in atrial fibrillation (or if atrial fibrillation status is unknown or if patient has an ongoing diagnosis of paroxysmal atrial fibrillation) for participants obtained at the following time:,y,y,
+NCT01131637:exc:11,potassium,<,3.2,,mmol/L,<3.2 mmol/L,Serum potassium <3.2 mmol/L or >5.5 mmol/L.,y,y,
+NCT05330013:inc:8,nt_probnp,>,300,,pg/mL,> 300pg/mL,NT-proBNP > 300pg/mL,y,y,
+NCT05277415:inc:3,nt_probnp,>,300,,pg/mL,> 300 ng/L,NT-proBNP > 300 ng/L,y,y,
+NCT07399587:inc:4,lvef,<,35,,%,<35%,Diagnosed with NYHA Class III Heart Failure with LVEF<35%,y,y,
+NCT00103519:inc:2,nyha,range,3,4,class,III or IV,NYHA class III or IV CHF,y,y,
+NCT00841958:inc:2,age,range,21,75,years,21-75 years,Age 21-75 years.,y,y,
+NCT07857772:exc:5,egfr,<,20,,mL/min/1.73m2,< 20 mL/min/1.73m2,eGFR < 20 mL/min/1.73m2 at screening.,y,y,
+NCT01858480:exc:4,potassium,>,5.7,,mmol/L,>5.7,"serum potassium level <3.5 milliequivalent per liter or >5.7 milliequivalent per liter, or a serum sodium level <130 milliequivalent per liter at Screening;",y,y,
+NCT06597019:inc:1,age,<,12,,years,<12,"Male or female participants, 6 to <12 years of age at screening",y,y,
+NCT01439789:exc:7,sbp,>,160,,mmHg,>160mmHg,Systolic blood pressure <90mmHg or >160mmHg.,y,y,
+NCT04128891:inc:11,nt_probnp,>,200,,pg/mL,>200 pg/ml,Heart failure hospitalization (defined as heart failure listed as the major reason for hospitalization) within 9 months prior to screening visit and NT-proBNP >200 pg/ml for patients not in atrial fibrillation or >600 pg/ml for patients in atrial fibrillation during initial screening,y,y,
+NCT00280254:inc:3,lvef,<,40,,%,less than 40%,"echocardiography-based left ventricular ejection fraction equal or less than 40%, and",y,n,should be <= 40: sentence says 'equal or less than'
+NCT06435156:inc:6,nt_probnp,>=,125,,pg/mL,≥125 ng/L,"NT-proBNP ≥250ng/L for those in atrial fibrillation/flutter, ≥125 ng/L for those in all other rhythms or",y,y,
+NCT00358215:inc:1,nyha,range,2,4,class,"II, III, or IV","Heart failure of at least 3 months duration and of New York Heart Association (NYHA) class II, III, or IV",y,y,
+NCT00384657:inc:3,hemoglobin,<,12,,g/dL,< 12g/dL,"mild to moderate anemia: hemoglobin levels < 12g/dL (mean value of three measurements within the last 8 weeks, separated from each other by at least one week) and stable (at least three measurements within the last 8 weeks; the difference between the highest and the lowest value should be less than 1.5g/dL);",y,y,
+NCT00132977:inc:2,nyha,=,3,,class,III,"Have advanced HF with a New York Heart Association (NYHA) Classification of III, despite receiving optimal pharmacological therapy.",y,y,
+NCT01150175:inc:1,age,range,18,80,years,18-80,Age 18-80 years old,y,y,
+NCT04252937:exc:8,sbp,<,100,,mmHg,<100 mmHg,Systolic blood pressure at enrolment <100 mmHg or >180 mmHg;,y,y,
+NCT04551222:exc:17,egfr,<,30,,mL/min/1.73m2,<30 ml/min,Creatinine clearance (eGFR) <30 ml/min.,y,y,
+NCT04707352:exc:4,sbp,<,95,,mmHg,<95 mmHg,Symptomatic hypotension or systolic blood pressure (SBP) <95 mmHg on 2 consecutive measurements at screening.,y,y,
+NCT00384657:inc:1,lvef,<,40,,%,less than 40%,"persistent severe CHF: functional class NYHA III (marked limitation of physical activity - comfortable at rest, but less than ordinary activity results in shortness of breath and/or fatigue16); left ventricular ejection fraction (echocardiography) less than 40%; functional and systolic dysfunction criteria must be stable at two different examinations one month apart;",y,y,
+NCT03254485:inc:12,bmi,>,30,,kg/m2,>30 kg/m2,Body mass index (BMI) >30 kg/m2,y,y,
+NCT07288749:exc:5,egfr,<,45,,mL/min/1.73m2,<45 ml/min,"Chronic kidney disease stage 3b or more advanced renal impairment (i.e., estimated glomerular filtration rate [eGFR]/creatinine clearance [CrCl] <45 ml/min);",y,y,program merges creatinine clearance and eGFR into one variable
+NCT06929806:inc:4,lvef,<=,45,,%,45% or less,Have left ventricle (chamber) ejection fraction (pumping ability) that is 45% or less,y,y,
+NCT00252187:exc:12,lvef,>,35,,%,> 35%,LVEF > 35% by within 24 months of screening.,y,y,
+NCT00351221:inc:5,age,<=,10,,years,≤ 10 years,"Bone age ≤ 11 years for boys, and ≤ 10 years for girls",y,n,"bone age, not the patient's age"
+NCT00001402:inc:1,lvef,<=,40,,%,less than or equal to 40%,Left ventricular ejection fraction by radionuclide angiography of less than or equal to 40%.,y,y,
+NCT02717507:inc:3,age,<,22,,years,< 22,Patient must have a lifetime cumulative anthracycline dose of >= 250 mg/m^2 DOXOrubicin equivalent without the protection of dexrazoxane (Zinecard) therapy; the anthracycline dose threshold must be met as part of the treatment of a cancer that was diagnosed at < 22 years of age,y,y,
+NCT00051285:inc:7,lvef,<=,30,,%,less than or equal to 30%,LVEF of less than or equal to 30%,y,y,
+NCT07643818:inc:1,age,>=,18,,years,≥18 years,Age ≥18 years.,y,y,
+NCT00957034:exc:9,sbp,>,180,,mmHg,> 180 mmHg,Systolic blood pressure > 180 mmHg or diastolic blood pressure > 100 mmHg,y,y,
+NCT04564742:exc:2,lvef,<=,40,,%,≤40 %,"Chronic symptomatic HF with a prior HHF within the last year and known reduced ejection fraction (LVEF≤40 %), documented before the current MI hospitalization",y,y,
+NCT00387621:inc:10,lvef,>,50,,%,greater than 50%,ejection fraction of greater than 50% with moderate or severe diastolic dysfunction as assessed by Doppler echocardiography,y,y,
+NCT06143566:exc:1,egfr,<,25,,mL/min/1.73m2,< 25,eGFR < 25,y,y,
+NCT01614652:inc:23,creatinine,>,221,,umol/L,> 2.5mg/dl,"Hemoglobin < 10 g/dl (female), < 12 g/dl (male) or Creatinine > 2.5mg/dl.",y,y,
+NCT01644331:exc:4,sbp,<,90,,mmHg,<90mmHg,Systolic Blood Pressure (SBP)<90mmHg,y,y,
+NCT03928158:inc:5,bmi,>,30,,kg/m2,> 30 kg/m²,Body mass index (BMI) > 30 kg/m²,y,y,
+NCT00274326:inc:2,sodium,range,115,132,mmol/L,between 115 and 132 mmol/L,Dilutional Hyponatremia with serum sodium between 115 and 132 mmol/L,y,y,
+NCT00405639:exc:9,creatinine,>,265.2,,umol/L,> 3.0 mg/dL,Serum creatinine of > 3.0 mg/dL,y,y,
+NCT00126425:inc:1,nyha,range,2,3,class,II or III,Study subjects must be adults with an established diagnosis of heart failure (New York Heart Association Class II or III) and reduced left ventricular ejection fraction (LVEF) (≤ 35%) or be healthy volunteers without heart disease.,y,y,
+NCT03418233:inc:3,lvef,<=,45,,%,≤45%,Substantial chronic ischemic myocardial injury as demonstrated by LVEF ≤45% by SPECT and the clinical stage of NYHA II or III,y,y,
+NCT06383390:inc:10,bmi,>=,27,,kg/m2,≥27.0,A Body Mass Index of ≥27.0 kilograms per meter squared (kg/m^2),y,y,
+NCT04633005:exc:1,age,<,18,,years,< 18,Age < 18,y,y,
+NCT06215586:inc:7,nt_probnp,>=,300,,pg/mL,≥ 300 pg/mL,Has NT-proBNP level ≥ 300 pg/mL at the time of Screening. Patients with atrial fibrillation or flutter at the time of Screening are required to have an NT proBNP level of ≥500 pg/mL at the time of Screening;,y,y,
+NCT03532802:exc:10,sbp,<,100,,mmHg,< 100 mmHg,Systolic blood pressure < 100 mmHg,y,y,
+NCT07223242:inc:9,bmi,>=,28,,kg/m2,>=28,BMI >=28 (for randomization in phase II),y,y,
+NCT06556810:inc:8,lvef,<,40,,%,<40%,The patient has a prior documentation of impaired left ventricular systolic function (left ventricular ejection fraction <40%) at most recent assessment by any imaging modality (within 12 months).,y,y,
+NCT01599117:exc:15,heart_rate,>,100,,bpm,greater than 100bpm,Resting heart rate (HR) greater than 100bpm,y,y,
+NCT01467232:exc:4,heart_rate,<=,40,,bpm,≤40,"Hemodynamically unstable patients, as defined by heart rate ≤40/min or ≥100/min, and/or systolic blood pressure <90 mmHg or ≥200 mmHg, and/or ongoing need for intravenous inotropic or vasopressor medications.",y,y,
+NCT01131637:exc:12,sbp,>,160,,mmHg,>160mmHg,Systolic blood pressure <90mmHg or >160mmHg.,y,y,
+NCT02901184:inc:6,bnp,>,100,,pg/mL,>100 pg/mL,most recent NT-proBNP >300 ng/L (or BNP>100 pg/mL) in sinus rhythm at time of blood sampling; adjustments may be made for BMI according to table 3.,y,y,
+NCT05676684:inc:4,nyha,range,2,4,class,II-IV,NYHA Class II-IV,y,y,
+NCT00702156:inc:1,nyha,range,2,3,class,II or III,symptomatic NYHA II or III chronic heart failure,y,y,
+NCT02271230:inc:1,age,>=,50,,years,50 or older,Men aged 50 or older or women aged 55 or older,y,y,
+NCT03593317:inc:3,lvef,>,40,,%,>40%,Left Ventricular Ejection Fraction >40%,y,y,
+NCT01028170:inc:22,heart_rate,>,120,,bpm,>120 beats/min,Tachycardia (heart rate>120 beats/min.),y,y,
+NCT04782245:exc:8,egfr,<,30,,mL/min/1.73m2,< 30 ml/min/1.73 m2,"Glomerular filtration rate < 30 ml/min/1.73 m2, according to CKD-EPI formula",y,y,
+NCT01192373:inc:1,lvef,<,45,,%,lower than 45%,ejection fraction at or lower than 45%,y,n,should be <= 45: sentence says 'at or lower than'
+NCT00302250:inc:2,dbp,>,60,,mmHg,greater than 60 mm Hg,"Diagnosed with systolic hypertension (systolic blood pressure >140 mm Hg and (less than or equal to) 200 mm Hg, and a diastolic blood pressure (less than or equal to) 95 mm Hg) and elevated pulse pressure (systolic blood pressure [SBP] minus diastolic blood pressure [DBP] greater than 60 mm Hg).",y,n,"the 60 is pulse pressure (systolic minus diastolic), not diastolic pressure"
+NCT00288730:inc:3,sbp,>=,90,,mmHg,>= 90 mm Hg,"documentation of pulmonary capillary wedge pressure (PCWP) >= 18 mm Hg, Cl <= 2.7 mL/min/m² and systolic blood pressure >= 90 mm Hg with consistent baseline hemodynamic measurements.",y,y,
+NCT03015402:exc:1,age,<,18,,years,less than 18 years,Age less than 18 years;,y,y,
+NCT02742129:inc:15,bmi,range,20,40,kg/m2,20-40 kg/m2,6. Peak VO2 ≤75% predicted with peak respiratory exchange ratio≥1.0 CPET Normal Values for Peak VO2* Criteria (ml/kg/min) 7. No chronic nitrate therapy or not using intermittent sublingual nitroglycerin (requirement for >1 SL nitroglycerin per week) within last 7 days 8. No daily use of phosphodiesterase 5 inhibitors or soluble guanylyl cyclase activators and willing to withhold prn use of phosphodiesterase 5 inhibitors for duration of study 9. Ambulatory (not wheelchair / scooter dependent) 10. Body size allows wearing of the accelerometer belt as confirmed by ability to comfortably fasten the test belt provided for the screening process (belt designed to fit persons with BMI 20-40 kg/m2 but belt may fit some persons outside this range) 11. Willingness to wear the accelerometer belt for the duration of the trial 12. Willingness to provide informed consent,y,y,
+NCT03370887:exc:2,bmi,>,35,,kg/m2,> 35 kg/m2,"1. Involvement in the planning and/or conduct of the study (applies to both AstraZeneca staff and/or staff at the study site) 2. Previous randomisation in the present study 3. Participation in another clinical study with an investigational product during the last 3 months 4. BMI > 35 kg/m2 OR poor image window for echocardiography 5. Need for CABG emergency operation. (Emergency operation is defined as significant symptom status worsening in CAD, such as crescendo angina, unstable angina or ACS requiring rescheduling the revascularization. CAD should be stable at least 3 months prior to Visit 3.) 6. History of ventricular arrhythmia (≥ Lown III) without Implantable Cardiac Defibrillator (ICD) History of any clinically significant disease or disorder which, in the opinion of the PI, may either put the patient at risk because of participation in the study, or influence the results or the patient's ability to participate in the study 8. Severe co-morbidities that can interfere with the execution of the study, interpretation of study results or affect the safety of the patient, in judgement of the investigator 9. eGFR ≤ 30 mL/min (derived from creatinine clearance, calculated by local lab) 10. For CFVR (Visit 1) and sMBF (Visit 2) measurement:",y,y,
+NCT02057406:inc:3,nyha,=,2,,class,II,New York Heart Association Class greater than or equal to II,n,n,should be >= 2: sentence says 'greater than or equal to'
+NCT02808585:inc:3,bmi,<=,45,,kg/m2,≤ 45 kg/m2,"Body mass index ≥ 18 kg/m2 and ≤ 45 kg/m2,",y,y,
+NCT03387215:inc:1,nyha,range,2,3,class,II-III,NYHA class II-III heart failure,y,y,
+NCT01315223:inc:1,nyha,range,2,4,class,II-IV,"Patients suffering from CHF, NYHA II-IV class",y,y,
+NCT01920711:inc:3,nyha,range,2,4,class,II-IV,Current symptom(s) of HF (NYHA class II-IV),y,y,
+NCT07192952:inc:4,age,<,6,,years,<6,"For newly enrolled infants <6 months of age: Heart failure (HF) etiologies include congenital heart defects (CHD) with biventricular physiology and systemic LV; idiopathic cardiomyopathy (CM); familial/inherited and/or genetic CM; history of myocarditis (diagnosis of an acute episode at least 3 months prior to treatment assignment); neuromuscular disorder; inborn error of metabolism; mitochondrial disorder; acquired (chemotherapy, iatrogenic, infection, rheumatic, or nutritional); ischemic (e.g., Kawasaki disease and postoperative HF); LV noncompaction.",n,n,"age is in months, not years"
+NCT00624442:exc:15,egfr,<=,35,,mL/min/1.73m2,≤ 35 ml/min/1.73 m2,Patient has an Modification of Diet in Renal Disease (MDRD) estimate of Glomerular Filtration Rate (GFR) ≤ 35 ml/min/1.73 m2,y,y,
+NCT04992832:exc:4,egfr,>,120,,mL/min/1.73m2,>120,"eGFR<30ml/min, or ALT/AST>120U/L.",y,n,"the 120 belongs to ALT/AST, not eGFR"
+NCT03037931:inc:8,bnp,>,200,,pg/mL,>200 pg/mL,Either documented hospitalization for heart failure within 12 months of enrollment or elavated N-terminal-pro-brain natriuretic peptide (NT-proBNP) within 90 days of randomization. a. For patients in normal sinus rhythm: N-terminal-pro-brain natriuretic peptide (NT- proBNP) > 600 pg/mL (or BNP >200 pg/mL) . b . For patients in atrial fibrillation: NT-proBNP >1000 pg/mL (or BNP >400 pg/mL) .,y,y,
+NCT02457260:inc:5,lvef,>,40,,%,>40%,"HFpEF patients LVEF>40%, may include E/E' >8, left atrial size>40 mL/m2",y,y,
+NCT02966028:exc:9,dbp,>,100,,mmHg,> 100 mmHg,Uncontrolled hypertension defined as any 2 or more consecutive post-dialysis diastolic blood pressure (DBP) > 100 mmHg within the last 2 months proximal to screening expected survival < 2 years in the Investigator's medical opinion,y,y,
+NCT00375817:inc:4,age,<=,75,,years,<=75,>=18 and <=75 years old,y,y,
+NCT02932566:inc:2,age,>=,40,,years,40 years or older,Male or female; aged 40 years or older.,y,y,
+NCT00052026:exc:8,sbp,>,75,,mmHg,> 75 mm Hg,"Unacceptable blood pressures and heart rates. Sitting (supine in infants) systolic blood pressure must be > 85 mm Hg in teens, > 75 mm Hg in school-aged children, and > 65 mm Hg in infants (12). Resting heart rate must be greater than the 2nd percentile for age (13).",y,y,
+NCT02052427:inc:3,nyha,range,2,3,class,II or III,CCS Angina Functional Class II-IV and/or NYHA Stages of Heart Failure Class II or III,y,y,
+NCT00462670:exc:9,sbp,>,90,,mmHg,exceeding 90 mmHg,Patients with supine systolic blood pressure exceeding 90 mmHg,y,y,
+NCT07288398:inc:1,age,>=,18,,years,≥18,"Men or women, ≥18 to 85 years of age",y,y,
+NCT06837623:inc:5,nt_probnp,>=,365,,pg/mL,≥365 pg/mL,"N-terminal pro-B-type natriuretic peptide (NT-proBNP) ≥125 pg/mL at baseline (patients with atrial fibrillation at baseline NT-proBNP ≥365 pg/mL), or objective evidence of systemic or pulmonary congestion.",y,y,
+NCT00119691:inc:2,egfr,<=,50,,mL/min/1.73m2,=< 50,Admission estimated creatinine clearance =< 50 cc/min.,y,y,
+NCT03296813:inc:5,age,>=,18,,years,≥ 18,≥ 18 years of age,y,y,
+NCT01061580:exc:21,hba1c,>,8.5,,%,> 8.5%,Patients with HGB A1C > 8.5%,y,y,
+NCT01786512:exc:5,dbp,>,90,,mmHg,> 90 mmHg,Systolic blood pressure > 160 mmHg or < 90 mmHg or diastolic blood pressure > 90 mmHg,y,y,
+NCT03554291:inc:3,nyha,range,2,4,class,"II, III, or IV","NYHA Functional Class II, III, or IV at screening",y,y,
+NCT07221851:inc:1,age,<,18,,years,<18 years,"Chronological age between ≥2 and <18 years, at start of screening.",y,y,
+NCT02299726:inc:4,nt_probnp,>,1200,,pg/mL,> 1200 pg/mL,BNP > 300 pg/mL and/or NT-ProBNP > 1200 pg/mL by local laboratory,y,y,
+NCT00462670:exc:10,creatinine,>,265.2,,umol/L,exceeding 3.0 mg/dL,"Subjects with any of following abnormal laboratory values: (1)Total bilirubin exceeding 3.0 mg/dL, (2)serum creatinine exceeding 3.0 mg/dL, (3)serum sodium exceeding 147 mEq/L, (4)serum potassium exceeding 5.5 mEq/L",n,y,fact is right; the labelling page highlighted the bilirubin copy of the same words
+NCT00745316:exc:5,sbp,>,170,,mmHg,>170,Sustained systolic blood pressure >170 or <90 mmHg,y,y,
+NCT00176332:inc:1,nyha,range,3,4,class,III or IV,chronic heart failure (NYHA class III or IV),y,y,
+NCT05252624:exc:4,age,>=,55,,years,≥55,"Type 2 diabetic patients with ASCVD or high-risk cardiovascular risk factors (ASCVD includes acute coronary syndrome, stable coronary heart disease, revascularization, ischemic cardiomyopathy, ischemic stroke, transient ischemic attack, peripheral atherosclerotic disease. High-risk cardiovascular risk factors include age ≥55 years old, coronary artery/carotid artery/lower extremity artery stenosis >50%, or left ventricular hypertrophy)",y,y,

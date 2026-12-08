@@ -39,7 +39,32 @@ The 54 trials that do not parse cleanly are mostly records with no headings at a
 | Passages with at least one fact | 4,067 (16.9%) |
 | Most common variables | LVEF 893, age 859, NYHA class 632, systolic blood pressure 578, eGFR 501, NT-proBNP 299 |
 
-**Precision: not yet formally measured.** The acceptance target is at least 90% correct on 100 hand-checked facts. The sample to check is [`eval/checks/week1_fact_sample.csv`](../../eval/checks/week1_fact_sample.csv), 100 facts chosen by a fixed hash order, with an empty `correct_y_n` column.
+**Precision: 93 of 100 correct (93%), against a target of at least 90%.** The sample is [`eval/checks/week1_fact_sample.csv`](../../eval/checks/week1_fact_sample.csv): 100 facts chosen by a fixed hash order. A fact counts as correct when its variable, comparison, value and unit all match what the sentence says.
+
+How the labels were produced, stated plainly because it limits what the number proves:
+
+1. The project owner labelled all 100 and marked 3 as wrong.
+2. The extractor's developer then labelled the same 100 independently and marked 7 as wrong.
+3. The two agreed on 94 of 100. Cohen's kappa for that first pass is 0.37, which is low: with so few errors in the sample, a handful of disagreements moves kappa a great deal.
+4. The six disagreements were reviewed together. Five were real extractor errors the first pass had missed; one was a correct fact that the labelling page had highlighted misleadingly. The final labels, in the `correct_y_n` column, record 7 errors. The first-pass labels are kept in `first_pass_y_n`.
+
+So the 93% is an adjudicated figure in which the developer's reading weighed heavily. It is not an independent two-annotator result, and neither reader is a clinician.
+
+The seven errors:
+
+| Sentence says | Extracted | Cause |
+|---|---|---|
+| "equal or less than 40%" | LVEF < 40 | "equal or" not recognised, so <= became < |
+| "at or lower than 45%" | LVEF < 45 | "at or" not recognised |
+| "Class greater than or equal to II" | NYHA = 2 | The NYHA rule reads symbols but not comparison words |
+| "infants <6 months of age" | age < 6 years | Months read as years when the value comes before the word "age" |
+| "eGFR<30ml/min, or ALT/AST>120U/L" | eGFR > 120 | A second number borrowed from the next laboratory test |
+| "Bone age <= 11 years for boys, and <= 10 years for girls" | age <= 10 years | Bone age is not the patient's age |
+| "systolic ... minus diastolic blood pressure ... greater than 60 mm Hg" | diastolic > 60 | The value is pulse pressure |
+
+Four further facts match the wording but are not conditions on the patient (an age that marks a sub-group, an age at diagnosis, the size range of a belt, an age listed as a risk factor). They are counted as correct here because the extraction matches the text. Counted as errors, precision would be 89%. Telling such cases apart needs an understanding of the sentence that rules do not have, and is left to the entailment check in week 4.
+
+These errors will be fixed and each sentence added as a test. The recorded figure stays at 93%, because it describes the extractor as it was when the sample was drawn.
 
 An informal read of an earlier 100-fact sample during development found four clear errors, about ten that could not be judged from the visible text, and the rest correct. Three of the four were fixed and now have tests:
 
