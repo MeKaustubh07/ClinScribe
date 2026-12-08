@@ -18,7 +18,9 @@ def upgrade() -> None:
     op.execute("CREATE EXTENSION IF NOT EXISTS vector")
 
     # Generated columns: Postgres fills them in itself whenever `text` changes.
-    # tsv     = the passage as normalised word stems, for full-text search
+    # tsv     = the passage as normalised word stems, for Postgres full-text search.
+    #           Used only by PostgresKeyword, the comparison search; the default
+    #           keyword search (BM25Keyword) builds its own index and ignores it.
     # dup_key = a fingerprint of the text ignoring case and punctuation, so that
     #           "Pregnant or breastfeeding." in fifty trials counts as one criterion
     op.execute(

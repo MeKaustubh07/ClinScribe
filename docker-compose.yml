@@ -1,7 +1,7 @@
-# Local development database. PostgreSQL 17 with the pgvector extension.
+# Local development database. PostgreSQL 18 with the pgvector extension.
 services:
   db:
-    image: pgvector/pgvector:pg17
+    image: pgvector/pgvector:pg18
     environment:
       POSTGRES_USER: clinscribe
       POSTGRES_PASSWORD: clinscribe

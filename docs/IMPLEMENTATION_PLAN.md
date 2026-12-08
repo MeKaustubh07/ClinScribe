@@ -594,4 +594,36 @@ Decided by measurement, not by choice: which keyword implementation is kept (wee
 
 ---
 
+## 11. Planned after v1
+
+Two follow-on pieces, recorded here so the build leaves room for them. Neither is part of the seven-week plan.
+
+### 11.1 A reusable, compliance-ready deployment pipeline
+
+A separate repository holding one CI/CD pipeline that other repositories call, with ClinScribe as its first user.
+
+| What it does | Detail |
+|---|---|
+| Runs the checks | Tests, security scans, and policy-as-code checks on infrastructure definitions |
+| Example policies | No public storage buckets; encryption required; nobody deploys their own change without a second approver |
+| Keeps evidence | Signed audit evidence for every run, written to storage that cannot be altered afterwards |
+| Scope | A thin first version, one to two weeks. It is the foundation other projects reuse, not a platform-engineering showcase |
+
+How this plan prepares for it:
+
+- The week 6 CI gate and the week 7 deployment are written as ordinary workflow files, so they can later be replaced by a call to the shared pipeline without changing what they check.
+- The audit trail in week 6 (append-only, hash-chained) uses the same idea as the pipeline's signed evidence, at application level.
+- Infrastructure here is defined with AWS CDK. The shared pipeline is expected to use Terraform, which most policy-as-code tooling targets. That difference is deliberate and will need a decision record when the pipeline is built: either the pipeline checks the CloudFormation that CDK produces, or this project's infrastructure is ported.
+
+### 11.2 A demonstration video
+
+An animated, interactive walkthrough of the workflow, made once the project is complete, using real screen recordings where they help: a synopsis going in, retrieval, the draft with its citations, the verification verdicts, a reviewer's decision, and the audit record.
+
+How this plan prepares for it:
+
+- Week 7 already ends with a recorded demo. The video builds on that recording.
+- The example synopsis used throughout the tests and documents is kept stable, so the video can follow one case from start to finish.
+
+---
+
 *Trial data: ClinicalTrials.gov, US National Library of Medicine. Not for clinical use.*

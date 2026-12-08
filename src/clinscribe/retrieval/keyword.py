@@ -31,6 +31,13 @@ class KeywordRetriever(Protocol):
 
 
 class PostgresKeyword:
+    """Kept for the week 2 comparison only; the default retriever uses BM25Keyword.
+
+    BM25 found the right precedent more often and was about 25 times faster
+    (docs/adr/0006-bm25-for-the-keyword-leg.md). This class stays so that the
+    comparison can be re-run with `make baseline`.
+    """
+
     name = "keyword_pg"
 
     def __init__(self, session_factory: sessionmaker[Session]) -> None:
