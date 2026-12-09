@@ -73,12 +73,14 @@ validate_synopsis → plan_facets → retrieve → rerank → draft
       → assemble under M11 headings → persist + audit event → wait for reviewer
 ```
 
+As built in week 3 the graph is `validate → plan_facets → retrieve → draft → assemble`; verification and the reviewer pause join it in weeks 4 and 6. Reranking happens inside `retrieve`. The choices that differ from the plan are in ADR 0009.
+
 Only three nodes call a language model: `plan_facets` (optionally), `draft`, and the entailment step inside `verify`. Everything else is ordinary code.
 
 - **`validate_synopsis`** checks the input against a Pydantic model (indication, phase, intervention, population, primary endpoint) and length limits, and applies the input guardrail.
 - **`plan_facets`** decides what the section must cover. It starts from a fixed checklist of facets for heart-failure trials (age, diagnosis and duration, ejection fraction, functional class, natriuretic peptides, background therapy, renal function, potassium, blood pressure, recent cardiac events, pregnancy and contraception, consent and others). The model may add facets specific to the synopsis. A fixed base list makes structural completeness testable.
 - **`retrieve`** and **`rerank`** run per facet (chapters 3 and 4).
-- **`draft`** makes one model call per group of facets. The prompt contains the synopsis, the passages for those facets in a delimited block with their IDs, and the rules: use only the passages, cite passage IDs, set `adapted: true` if any number or wording was changed to fit the synopsis, and return an empty list for a facet with no suitable precedent.
+- **`draft`** makes one model call per facet (the plan said per group; see ADR 0009). The prompt contains the synopsis, the passages for those facets in a delimited block with their IDs, and the rules: use only the passages, cite passage IDs, set `adapted: true` if any number or wording was changed to fit the synopsis, and return an empty list for a facet with no suitable precedent.
 - **`assemble`** places criteria under the template headings, numbers them, and adds the refusal notes.
 
 ### The refusal path
@@ -92,7 +94,7 @@ class LLMProvider(Protocol):
     def generate(self, messages, schema: type[BaseModel], config: ModelConfig) -> LLMResult: ...
 ```
 
-`LLMResult` carries the parsed object, token counts, latency and the model ID. Three implementations: Bedrock (Converse API with native structured output), a local model server for offline development, and a **fake** provider that returns recorded responses, used by unit tests and by the CI smoke evaluation so they need no credentials and cost nothing.
+`LLMResult` carries the parsed object, token counts, latency, cost and the model ID. Implementations: Bedrock (Converse API; structured output by a required tool call), a **caching** wrapper that stores answers in the database so a repeated request costs nothing, and a **fake** provider that returns recorded responses, used by unit tests and by the CI smoke evaluation so they need no credentials and cost nothing.
 
 ### Two model configurations
 

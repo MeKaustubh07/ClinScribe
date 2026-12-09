@@ -16,6 +16,7 @@ dependencies = [
     "pgvector>=0.4",
     "numpy>=2",
     "boto3>=1.40",
+    "langgraph>=1.2.25",
 ]
 
 [project.scripts]

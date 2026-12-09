@@ -13,6 +13,7 @@ Background for every part is in the [guide](guide/README.md).
 - A local embedding model is provided alongside the Bedrock one, so retrieval can be evaluated without a cloud account. See ADR 0005.
 - The newest drafting models are refused on this account. The two configurations are Claude Sonnet 4.6 and Claude Haiku 4.5; wherever this plan names Sonnet 5.5 or Haiku 5.5, read those. Per-draft cost estimates rise to about $0.18 and $0.06. See ADR 0007.
 - Week 3, measured: the local reranker stays, reading 50 candidates (ADR 0008). Topic rules revised from the pilot labels; labelling guideline is at version 1.
+- Week 3, drafting workflow: search by topic alone, structured output by tool call, one call per topic, checkpointing moved to week 6 (ADR 0009).
 
 ---
 

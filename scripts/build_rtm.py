@@ -34,6 +34,9 @@ IMPLEMENTED_IN = {
     "R-011": "retrieval/filters.py",
     "R-012": "evaluation/registry.py, evaluation/silver.py, evaluation/stats.py",
     "R-013": "retrieval/rerank.py, retrieval/hybrid.py",
+    "R-020": "generation/workflow.py, generation/schemas.py, generation/prompts.py",
+    "R-021": "generation/workflow.py, generation/checklist.py",
+    "R-022": "core/llm.py, generation/workflow.py",
 }
 
 

@@ -1,0 +1,8 @@
+{
+  "indication": "Chronic heart failure with reduced ejection fraction",
+  "phase": "PHASE3",
+  "intervention": "An oral SGLT2 inhibitor once daily, added to standard therapy",
+  "intervention_type": "DRUG",
+  "population": "Adults with symptomatic chronic heart failure and reduced left ventricular ejection fraction who are on stable guideline-directed medical therapy.",
+  "primary_endpoint": "Time to first occurrence of cardiovascular death or hospitalisation for heart failure"
+}

@@ -189,3 +189,53 @@ class EvalItem(Base):
     item_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     metrics: Mapped[dict] = mapped_column(JSONB)
     error: Mapped[str | None] = mapped_column(Text)
+
+
+class LLMCache(Base):
+    """A remembered model answer (plan, section 3.2). Safe to empty at any time."""
+
+    __tablename__ = "llm_cache"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    model_id: Mapped[str] = mapped_column(String(128))
+    response: Mapped[dict] = mapped_column(JSONB)
+    input_tokens: Mapped[int] = mapped_column(Integer)
+    output_tokens: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Draft(Base):
+    """One drafted section, with what produced it and what it cost."""
+
+    __tablename__ = "draft"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    synopsis: Mapped[dict] = mapped_column(JSONB)
+    config_hash: Mapped[str] = mapped_column(ForeignKey("run_config.config_hash"))
+    status: Mapped[str] = mapped_column(String(16))  # drafted | refused
+    refusals: Mapped[list] = mapped_column(JSONB)
+    rejected: Mapped[list] = mapped_column(JSONB)  # claims removed, and why
+    cost_usd: Mapped[float] = mapped_column(Float)
+    input_tokens: Mapped[int] = mapped_column(Integer)
+    output_tokens: Mapped[int] = mapped_column(Integer)
+    latency_ms: Mapped[float] = mapped_column(Float)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class DraftClaim(Base):
+    """One criterion of a draft. The verdict columns are filled by the verification gate."""
+
+    __tablename__ = "draft_claim"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    draft_id: Mapped[int] = mapped_column(ForeignKey("draft.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer)
+    section: Mapped[str] = mapped_column(String(8))  # "5.2" inclusion, "5.3" exclusion
+    facet: Mapped[str] = mapped_column(String(64))
+    kind: Mapped[str] = mapped_column(String(16))
+    text: Mapped[str] = mapped_column(Text)
+    cited_passage_ids: Mapped[list[str]] = mapped_column(ARRAY(String))
+    adapted: Mapped[bool] = mapped_column(Boolean)
+    adaptation_note: Mapped[str | None] = mapped_column(Text)
+    verdict: Mapped[str | None] = mapped_column(String(16))
+    checks: Mapped[dict | None] = mapped_column(JSONB)

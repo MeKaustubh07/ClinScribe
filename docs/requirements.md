@@ -30,8 +30,9 @@ Status is `implemented` (code and tests exist) or `planned` (with the week it is
 | ID | Requirement | Status |
 |---|---|---|
 | R-013 | An optional reranker re-orders the fused candidates; it can only re-order passages the filters allowed, never add one. | implemented |
-| R-020 | Drafts are produced by a fixed workflow with structured output; every claim cites retrieved passage IDs. | planned (week 3) |
-| R-021 | Where the corpus has no support, the draft says so instead of inventing a criterion. | planned (week 3) |
+| R-020 | Drafts are produced by a fixed workflow with structured output; every claim cites retrieved passage IDs. | implemented |
+| R-021 | Where the corpus has no support, the draft says so instead of inventing a criterion. | implemented |
+| R-022 | Every draft records its configuration hash, token counts and cost; model calls stop at a set cost limit; identical requests are answered from a cache. | implemented |
 | R-030 | Every claim receives a verdict of supported, uncertain or unsupported, from citation, numeric, operator, unit, polarity and entailment checks. | planned (week 4) |
 | R-040 | Metrics are reported at claim level and section level separately, with confidence intervals; the automatic judge is calibrated against human labels. | planned (week 5) |
 | R-050 | Accept, edit and reject each write one append-only, hash-chained audit event that the application cannot update or delete. | planned (week 6) |

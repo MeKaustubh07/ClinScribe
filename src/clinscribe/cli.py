@@ -112,6 +112,89 @@ def eval_retrieval(
     typer.echo(json.dumps({k: result[k] for k in ("run_id", "metrics", "latency_ms")}, indent=1))
 
 
+@app.command()
+def draft(
+    synopsis: str = typer.Option(..., help="path to a trial description (JSON)"),
+    model: str = typer.Option("haiku", help="haiku or sonnet"),
+    provider: str = typer.Option("bedrock", help="bedrock, or fake (no account, no cost)"),
+    max_cost: float = typer.Option(0.50, help="stop making model calls after this many dollars"),
+    rerank: bool = typer.Option(True, help="use the local reranker and its score floor"),
+    cache: bool = typer.Option(True, help="reuse stored answers for identical requests"),
+    save: bool = typer.Option(True, help="store the draft in the database"),
+    show_evidence: bool = typer.Option(False, help="also print the passages behind each topic"),
+) -> None:
+    """Draft the eligibility section for a trial description, every criterion cited."""
+    import json
+    from pathlib import Path
+
+    from clinscribe.core.llm import BedrockProvider, CachingProvider, LLMProvider, ModelConfig
+    from clinscribe.generation.fake import copying_provider
+    from clinscribe.generation.workflow import DraftingWorkflow
+    from clinscribe.retrieval.dense import DenseSearch
+    from clinscribe.retrieval.hybrid import HybridRetriever
+    from clinscribe.retrieval.keyword import BM25Keyword
+    from clinscribe.retrieval.rerank import LocalReranker
+
+    settings = get_settings()
+    factory = make_session_factory()
+    if model not in ("haiku", "sonnet"):
+        raise typer.BadParameter("model must be haiku or sonnet")
+    prices = settings.haiku_prices if model == "haiku" else settings.sonnet_prices
+    model_config = ModelConfig(
+        name=model,
+        model_id=settings.haiku_model_id if model == "haiku" else settings.sonnet_model_id,
+        input_usd_per_million=prices[0],
+        output_usd_per_million=prices[1],
+    )
+    llm: LLMProvider
+    if provider == "fake":
+        llm = copying_provider()
+    else:
+        llm = BedrockProvider(settings.aws_region, settings.bedrock_api_key)
+        if cache:
+            llm = CachingProvider(llm, factory)
+
+    embedder = get_embedder(settings)
+    keyword_leg = BM25Keyword(factory)
+    reranker = (
+        LocalReranker(settings.local_rerank_model, settings.model_cache_dir) if rerank else None
+    )
+    workflow = DraftingWorkflow(
+        retriever=HybridRetriever(
+            factory, keyword_leg, DenseSearch(factory, embedder), reranker=reranker
+        ),
+        provider=llm,
+        model=model_config,
+        retrieval_config={
+            "keyword": keyword_leg.name, "embedding_model": embedder.model, "provider": provider,
+        },
+    )  # fmt: skip
+    result = workflow.run(
+        json.loads(Path(synopsis).read_text()),
+        max_cost_usd=max_cost,
+        save_to=factory if save else None,
+    )
+    typer.echo(result.markdown())
+    if show_evidence:
+        for facet, passages in result.evidence.items():
+            typer.echo(f"\n[{facet}]")
+            for p in passages:
+                typer.echo(
+                    f"  {p.passage_id} (x{p.support_count}) {' '.join(p.text.split())[:140]}"
+                )
+    for item in result.rejected:
+        typer.echo(f"removed: [{item.facet}] {item.text[:100]} -- {item.reason}", err=True)
+    typer.echo(
+        f"\n{len(result.claims)} criteria; {result.model_calls} model calls "
+        f"({result.cached_calls} from cache); {result.input_tokens} tokens in, "
+        f"{result.output_tokens} out; ${result.cost_usd:.4f}; "
+        f"{result.latency_ms / 1000:.1f} s; draft id {result.draft_id}",
+        err=True,
+    )
+    if result.status == "refused":
+        raise typer.Exit(code=2)
+
+
 @app.command("compare-runs")
 def compare_runs(run_a: int, run_b: int) -> None:
     """Paired difference (A minus B) per metric, with a 95% interval, over shared trials.

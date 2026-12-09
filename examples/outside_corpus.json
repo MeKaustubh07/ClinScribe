@@ -1,0 +1,8 @@
+{
+  "indication": "Moderate to severe plaque psoriasis",
+  "phase": "PHASE3",
+  "intervention": "A subcutaneous monoclonal antibody every four weeks",
+  "intervention_type": "BIOLOGICAL",
+  "population": "Adults with chronic plaque psoriasis who are candidates for systemic therapy.",
+  "primary_endpoint": "Proportion of participants with at least 90% improvement in the severity index at week 16"
+}

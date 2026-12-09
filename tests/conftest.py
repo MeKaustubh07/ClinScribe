@@ -148,7 +148,7 @@ def session_factory(_engine) -> Iterator[sessionmaker[Session]]:
     with _engine.begin() as connection:
         connection.execute(
             text(
-                "truncate eval_item, eval_run, run_config, passage_embedding, passage_fact, "
+                "truncate draft_claim, draft, llm_cache, eval_item, eval_run, run_config, passage_embedding, passage_fact, "
                 "passage, trial, quarantine, raw_study, ingest_run restart identity cascade"
             )
         )

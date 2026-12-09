@@ -26,6 +26,15 @@ class Settings(BaseSettings):
     bedrock_embedding_model: str = "amazon.titan-embed-text-v2:0"
     # The reranker is local only: no managed rerank model is offered in this region.
     local_rerank_model: str = "Xenova/ms-marco-MiniLM-L-6-v2"
+    # Drafting models, as Amazon Bedrock names them, and list prices in US dollars per
+    # million tokens (input, output). Prices are used for the cost figures and the
+    # spending stop; check them against the price list before a large run.
+    haiku_model_id: str = "global.anthropic.claude-haiku-4-5-20251001-v1:0"
+    haiku_prices: tuple[float, float] = (1.0, 5.0)
+    sonnet_model_id: str = "global.anthropic.claude-sonnet-4-6"
+    sonnet_prices: tuple[float, float] = (3.0, 15.0)
+    # A Bedrock API key. Set it in .env (which is never committed), not here.
+    bedrock_api_key: str | None = None
     aws_region: str = "ap-southeast-2"
     model_cache_dir: str = "data/models"
 
