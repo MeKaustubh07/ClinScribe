@@ -59,6 +59,10 @@ class Claim(BaseModel):
     cited_passage_ids: list[str]
     adapted: bool
     adaptation_note: str | None = None
+    verdict: Literal["supported", "uncertain", "unsupported"] | None = None  # None = not verified
+    reasons: list[str] = []  # why it is not simply "supported"
+    checks: list[dict[str, str]] = []
+    entailment: str | None = None
 
 
 class RejectedClaim(BaseModel):
@@ -84,6 +88,7 @@ class DraftResult(BaseModel):
     claims: list[Claim] = []
     refusals: list[str] = []  # reasons, in plain words
     rejected: list[RejectedClaim] = []
+    unsupported: list[Claim] = []  # failed the gate: out of the draft, kept on record
     evidence: dict[str, list[Evidence]] = {}  # facet -> passages shown to the model
     config_hash: str = ""
     cost_usd: float = 0.0
@@ -101,9 +106,10 @@ class DraftResult(BaseModel):
         for section, title in SECTION_TITLES.items():
             lines += [f"### {section} {title}", ""]
             for claim in (c for c in self.claims if c.section == section):
-                mark = " *(adapted)*" if claim.adapted else ""
+                mark = " **(check)**" if claim.verdict == "uncertain" else ""
                 cites = ", ".join(claim.cited_passage_ids)
                 lines.append(f"{claim.number}. {claim.text}{mark} [{cites}]")
+                lines += [f"    - check: {reason}" for reason in claim.reasons]
             lines.append("")
         if self.refusals:
             lines += ["### Not drafted", ""] + [f"- {r}" for r in self.refusals] + [""]

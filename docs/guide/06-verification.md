@@ -42,6 +42,8 @@ A **guardrail** is an independent filter on the input or output of a model. Amaz
 
 Each claim passes through four stages. Later stages run only if earlier ones do not already settle the verdict.
 
+As built in week 4, the exact rules are in ADR 0010 and the code is in `src/clinscribe/verification/`. Two points differ from the outline below: a kind (polarity) mismatch is a flag that makes the claim *uncertain*, not a failure, and a number the code cannot place is likewise a flag. Only a threshold that provably differs from its citation is a definite failure.
+
 ### Stage 1 — Citation integrity (code)
 
 - Every cited passage ID exists and was in the set retrieved for this draft. A model cannot cite something it was not shown.

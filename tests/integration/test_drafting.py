@@ -15,6 +15,7 @@ from clinscribe.retrieval.embedder import HashEmbedder, embed_corpus
 from clinscribe.retrieval.hybrid import HybridRetriever
 from clinscribe.retrieval.keyword import BM25Keyword
 from clinscribe.retrieval.types import RetrievalFilters
+from clinscribe.verification.gate import Verifier
 from tests.conftest import FakeRegistry, make_study
 
 pytestmark = pytest.mark.integration
@@ -188,3 +189,115 @@ def test_filters_reach_the_search(retriever):
         SYNOPSIS, RetrievalFilters(exclude_nct_ids=frozenset({"NCT00000001"}))
     )
     assert all(e.nct_id != "NCT00000001" for es in result.evidence.values() for e in es)
+
+
+# ---- with the verification gate ---------------------------------------------------
+
+
+def _judge(label):
+    return Verifier(FakeProvider(lambda *_: {"label": label, "reason": "judged"}), MODEL)
+
+
+def gated(retriever, drafter, verifier, **config):
+    return DraftingWorkflow(
+        retriever, drafter, MODEL, WorkflowConfig(**config), checklist=CHECKLIST[:1],
+        verifier=verifier,
+    )  # fmt: skip
+
+
+def _criterion(text, cite="NCT00000001:inc:1", **extra):
+    return {"kind": "inclusion", "text": text, "cited_passage_ids": [cite], "adapted": False,
+            **extra}  # fmt: skip
+
+
+@pytest.mark.req("R-030")
+def test_every_claim_gets_a_verdict_and_stored_checks(retriever, session_factory):
+    drafter = FakeProvider(
+        lambda *_: {
+            "criteria": [
+                _criterion("LVEF <= 40%"),  # as cited
+                _criterion("LVEF <= 30%"),  # the number was changed
+                _criterion("LVEF <= 38%", adapted=True, adaptation_note="tightened"),
+            ]
+        }
+    )
+    result = gated(retriever, drafter, _judge("entails")).run(SYNOPSIS, save_to=session_factory)
+
+    by_text = {c.text: c for c in [*result.claims, *result.unsupported]}
+    assert by_text["LVEF <= 40%"].verdict == "supported"
+    assert by_text["LVEF <= 30%"].verdict == "unsupported"
+    assert by_text["LVEF <= 38%"].verdict == "uncertain"  # declared adapted: a person decides
+    # the wrong one is out of the draft but kept on the record, with the reason
+    assert [c.text for c in result.claims] == ["LVEF <= 40%", "LVEF <= 38%"]
+    assert [c.number for c in result.claims] == [1, 2]
+    assert "claim says lvef <= 30" in result.unsupported[0].reasons[0]
+    assert "**(check)**" in result.markdown() and "LVEF <= 30%" not in result.markdown()
+
+    with session_factory() as session:
+        rows = session.scalars(select(DraftClaim).where(DraftClaim.draft_id == result.draft_id))
+        stored = {row.text: row for row in rows}
+    assert {text: row.verdict for text, row in stored.items()} == {
+        "LVEF <= 40%": "supported", "LVEF <= 30%": "unsupported", "LVEF <= 38%": "uncertain",
+    }  # fmt: skip
+    assert all(row.checks["checks"] for row in stored.values())
+
+
+@pytest.mark.req("R-030")
+def test_one_repair_for_a_topic_the_gate_emptied(retriever):
+    def drafter(system, user, schema):
+        if "An earlier attempt at this topic was rejected" in user:
+            assert "claim says lvef <= 30" in user  # the retry is told what failed
+            return {"criteria": [_criterion("LVEF <= 40%")]}
+        return {"criteria": [_criterion("LVEF <= 30%")]}
+
+    provider = FakeProvider(drafter)
+    result = gated(retriever, provider, _judge("entails")).run(SYNOPSIS)
+    assert [c.text for c in result.claims] == ["LVEF <= 40%"]
+    assert [c.text for c in result.unsupported] == ["LVEF <= 30%"]  # first attempt kept on record
+    assert len(provider.calls) == 2
+
+    # the retry is bounded: a drafter that never learns is asked exactly twice
+    stubborn = FakeProvider(lambda *_: {"criteria": [_criterion("LVEF <= 30%")]})
+    result = gated(retriever, stubborn, _judge("entails")).run(SYNOPSIS)
+    assert len(stubborn.calls) == 2 and result.status == "refused"
+    assert any("nothing drafted passed the checks" in r for r in result.refusals)
+
+    # and can be switched off
+    once = FakeProvider(lambda *_: {"criteria": [_criterion("LVEF <= 30%")]})
+    gated(retriever, once, _judge("entails"), repair=False).run(SYNOPSIS)
+    assert len(once.calls) == 1
+
+
+class _SameMeaning:
+    """An embedder that sees through reordering: same words, same vector."""
+
+    model = "same-meaning"
+
+    def embed(self, texts):
+        vocabulary = sorted({w for t in texts for w in t.lower().split()})
+        vectors = []
+        for text in texts:
+            words = set(text.lower().split())
+            vector = [1.0 if w in words else 0.0 for w in vocabulary]
+            length = sum(v * v for v in vector) ** 0.5 or 1.0
+            vectors.append([v / length for v in vector])
+        return vectors
+
+
+def test_a_reworded_repeat_is_dropped(retriever):
+    drafter = FakeProvider(
+        lambda *_: {
+            "criteria": [
+                _criterion("LVEF <= 40% at screening by echo"),
+                _criterion("by echo at screening LVEF <= 40%"),  # the same words, reordered
+                _criterion("NYHA class II-IV"),
+            ]
+        }
+    )
+    flow = gated(retriever, drafter, None)
+    flow.embedder = _SameMeaning()
+    result = flow.run(SYNOPSIS)
+    assert [c.text for c in result.claims] == [
+        "LVEF <= 40% at screening by echo", "NYHA class II-IV",
+    ]  # fmt: skip
+    assert result.rejected[0].reason == "says the same as an earlier criterion in other words"

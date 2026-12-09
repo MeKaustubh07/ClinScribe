@@ -1,0 +1,58 @@
+# ADR 0010: How the verification gate decides
+
+**Status:** accepted (week 4). The code checks are measured; the model check is built and tested with a stand-in, and its real behaviour is still to be measured.
+
+## Context
+The first real draft (week 3) showed what a drafting model gets wrong even when told not to: it filed an exclusion passage as an inclusion, repeated itself in different words, and changed thresholds it marked as "adapted". Every criterion cited a real passage, so citation checking alone caught none of this.
+
+## Decision
+
+Each claim is checked in a fixed order and leaves with one of three verdicts.
+
+| Check | Done by | Looks at | Can say |
+|---|---|---|---|
+| Citation | code | cited IDs are among the passages retrieved for the topic | pass, fail |
+| Polarity | code | the claim's kind (inclusion/exclusion) against its citations' | pass, flag |
+| Facts | code | every threshold on a known variable: variable, comparison, value, unit (after conversion) | pass, fail, not checked, not applicable |
+| Numbers present | code | every other number in the claim is written in a citation | pass, flag, not applicable |
+| Entailment | a second model call | whether the cited text states the claim; sees only the claim and its citations | entails, neutral, contradicts |
+
+| Verdict | When | What happens |
+|---|---|---|
+| **Unsupported** | citation fails; or a threshold differs from the citation; or the second model says "contradicts" | removed from the draft, kept in the record with the reason |
+| **Supported** | every code check passes or does not apply, and the second model says "entails" | shown normally |
+| **Uncertain** | anything else | shown with the reasons, for a person to decide |
+
+Further rules:
+
+1. **Code first; the model is not asked when code has already proved an error.** It saves the call, and it means a persuasive second opinion can never overrule a wrong number.
+2. **"Fail" is reserved for what code is sure of.** A kind mismatch, a number the citation does not contain, or a threshold the code could not read are flags: they make the claim uncertain, never unsupported.
+3. **A claim the drafter declared "adapted" is always uncertain** (unless its citation is invalid). A deliberate change is a judgement about this trial, so a person makes it; it is neither deleted as an error nor waved through.
+4. **One repair.** If a topic is left with nothing usable, it is drafted once more, with the failed checks quoted in the prompt. Then the workflow stops. The first attempt's failures stay in the record.
+5. **Repeats.** Criteria of the same kind whose embeddings are at least 0.90 similar are treated as one; the later is dropped. The threshold is a first value and has not yet been tuned on real drafts.
+
+## Measured: the code checks on errors made on purpose
+
+1,000 real criteria that carry a threshold, each cited as its own source (supported by construction), then damaged one way at a time. No model call. `uv run clinscribe eval-gate --n 1000 --seed gate-v1-large`.
+
+| Case | Cases | Rejected (definite) | Flagged (to a person) | Passed unnoticed |
+|---|---|---|---|---|
+| Untouched (a false alarm would be rejected or flagged) | 1,000 | 0 | 0 | 1,000 |
+| Number changed | 862 | 857 | 5 | 0 |
+| Comparison reversed | 696 | 695 | 0 | 1 |
+| Unit swapped, number kept | 104 | 62 | 40 | 2 |
+| Kind flipped (inclusion ↔ exclusion) | 1,000 | 0 | 1,000 | 0 |
+| Cites a different criterion | 1,000 | 107 | 875 | 18 |
+
+The plan's target was at least 95% of number, comparison and kind errors not shown as supported; the result is 100%, 99.9% and 100%, with no false alarms on untouched text.
+
+Read with care:
+- **The 18 "wrong citation" cases that passed are mostly not errors.** The other criterion happened to state the same threshold ("LVEF ≤ 40%" cited to another trial's "LVEF ≤ 40%").
+- **This is the easy case for the code.** The claim is the passage's own wording with one edit, so the extractor reads both sides the same way. A drafting model rewords, and rewording is where the extractor may fall silent. That shows up as "not checked", which is measured on real drafts next.
+- **Only criteria with a threshold the extractor can read are sampled** (about one in five). For the rest, the code checks have little to say and the verdict rests on the second model.
+- Unit swaps are caught less often as a definite error because a nonsensical unit makes the extractor stay silent; those become flags.
+
+## Not done yet
+- Entailment on real drafts: agreement with human labels, and how often it says "neutral" (too often and the tool is useless). Needs model access and the calibration labels.
+- The false-rejection rate on human-labelled supported pairs (plan target: at most 10%).
+- The managed guardrail (grounding and denied topics). It needs a cloud resource created on the account, which the current plan level does not allow from the tools available; it is moved to the deployment week.

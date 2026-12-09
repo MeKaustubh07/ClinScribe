@@ -1,12 +1,17 @@
 """The drafting workflow: a fixed sequence of steps, written as a LangGraph graph.
 
-    validate -> plan_facets -> retrieve -> draft -> assemble
-        \\________ (refused) ______________________/
+    validate -> plan_facets -> retrieve -> draft -> screen -> verify -> assemble
+        \\_ (refused) _/                     ^                  |
+                                            \\__ repair (once) _/
 
-Only `draft` calls a language model. Everything else is ordinary code, so it can be
-tested exactly. The model has no tools: all it can do is return criteria, and
-`assemble` throws away any criterion whose citations it cannot find among the
-passages that were actually retrieved.
+Only `draft` and the entailment part of `verify` call a language model. Everything
+else is ordinary code, so it can be tested exactly. The model has no tools: all it
+can do is return criteria, and those must then get past the gate.
+
+    screen    drops criteria that cite nothing retrieved, or repeat another
+    verify    gives each remaining claim a verdict (supported/uncertain/unsupported)
+    repair    for a topic left with nothing usable, one more attempt, told what failed
+    assemble  numbers what survived under the template headings
 
 Two kinds of refusal:
   * a topic with too little precedent is listed as "not drafted" instead of being
@@ -40,8 +45,12 @@ from clinscribe.generation.schemas import (
     RejectedClaim,
     Synopsis,
 )
+from clinscribe.retrieval.embedder import Embedder
 from clinscribe.retrieval.hybrid import HybridRetriever
 from clinscribe.retrieval.types import RetrievalFilters
+from clinscribe.verification.checks import Cited
+from clinscribe.verification.entailment import PROMPT_HASH as ENTAILMENT_PROMPT_HASH
+from clinscribe.verification.gate import Verifier
 
 # The corpus holds heart-failure trials only. Anything else has no precedent in it.
 SUPPORTED_INDICATION = re.compile(r"heart failure|cardiac failure|cardiomyopath", re.IGNORECASE)
@@ -60,6 +69,10 @@ class WorkflowConfig:
     score_floor: float | None = 0.0
     max_missing_core_share: float = 0.5  # refuse the draft above this share of empty core topics
     concurrency: int = 4  # model calls in flight at once
+    # Two criteria whose embeddings are at least this similar say the same thing; the
+    # later one is dropped. Needs an embedder; exact repeats are dropped regardless.
+    duplicate_similarity: float = 0.90
+    repair: bool = True  # one more attempt for a topic the gate emptied
 
 
 class State(TypedDict, total=False):
@@ -69,10 +82,14 @@ class State(TypedDict, total=False):
     plan: list[FacetPlan]
     evidence: dict[str, list[Evidence]]
     drafted: dict[str, list[DraftedCriterion]]
+    candidates: list[Claim]  # passed the screen; verdicts are added by verify
+    problems: dict[str, list[str]]  # topic -> what the gate objected to (drives repair)
+    repaired: bool
     refusals: list[str]  # topic-level: listed under "Not drafted"
     fatal: list[str]  # draft-level: the whole draft is refused
     claims: list[Claim]
     rejected: list[RejectedClaim]
+    unsupported: list[Claim]
 
 
 @dataclass
@@ -82,6 +99,8 @@ class DraftingWorkflow:
     model: ModelConfig
     config: WorkflowConfig = field(default_factory=WorkflowConfig)
     retrieval_config: dict[str, Any] = field(default_factory=dict)  # recorded, not used
+    verifier: Verifier | None = None  # None = draft only, claims carry no verdict
+    embedder: Embedder | None = None  # for spotting criteria that repeat each other
     checklist: tuple[FacetPlan, ...] = CHECKLIST
 
     def __post_init__(self) -> None:
@@ -91,6 +110,9 @@ class DraftingWorkflow:
         graph.add_node("plan_facets", self._plan_facets)
         graph.add_node("retrieve", self._retrieve)
         graph.add_node("draft", self._draft)
+        graph.add_node("screen", self._screen)
+        graph.add_node("verify", self._verify)
+        graph.add_node("repair", self._repair)
         graph.add_node("assemble", self._assemble)
         graph.add_edge(START, "validate")
         graph.add_conditional_edges(
@@ -100,7 +122,16 @@ class DraftingWorkflow:
         )
         graph.add_edge("plan_facets", "retrieve")
         graph.add_edge("retrieve", "draft")
-        graph.add_edge("draft", "assemble")
+        graph.add_edge("draft", "screen")
+        graph.add_edge("screen", "verify")
+        graph.add_conditional_edges(
+            "verify",
+            lambda state: (
+                "repair" if state.get("problems") and not state.get("repaired") else "done"
+            ),
+            {"repair": "repair", "done": "assemble"},
+        )
+        graph.add_edge("repair", "screen")  # the retry goes through the same screen and gate
         graph.add_edge("assemble", END)
         self._graph = graph.compile()
 
@@ -112,6 +143,13 @@ class DraftingWorkflow:
             "prompt_hash": PROMPT_HASH,
             "model": asdict(self.model),
             "workflow": asdict(self.config),
+            "verifier": None
+            if self.verifier is None
+            else {
+                "entailment_prompt_hash": ENTAILMENT_PROMPT_HASH,
+                "model": asdict(self.verifier.model) if self.verifier.model else None,
+            },
+            "duplicate_embedding_model": self.embedder.model if self.embedder else None,
             "checklist": content_hash([asdict(plan) for plan in self.checklist]),
             "retrieval": {
                 **self.retrieval_config,
@@ -171,14 +209,18 @@ class DraftingWorkflow:
             ]  # fmt: skip
         return {"evidence": evidence, "refusals": refusals}
 
-    def _draft(self, state: State) -> State:
+    def _draft_topics(
+        self, state: State, plans: list[FacetPlan], problems: dict[str, list[str]] | None = None
+    ) -> tuple[dict[str, list[DraftedCriterion]], list[str]]:
+        """One model call per topic, several at once. Returns drafts and refusal lines."""
         synopsis, evidence = state["synopsis"], state["evidence"]
-        plans = [plan for plan in state["plan"] if plan.facet in evidence]
 
         def one(plan: FacetPlan) -> list[DraftedCriterion] | str:
             try:
                 self._budget.check()
-                prompt = user_prompt(synopsis, plan, evidence[plan.facet])
+                prompt = user_prompt(
+                    synopsis, plan, evidence[plan.facet], (problems or {}).get(plan.facet)
+                )
                 result = self.provider.generate(SYSTEM, prompt, FacetDraft, self.model)
             except BudgetExceeded as error:
                 return f"{plan.title}: not drafted ({error})."
@@ -191,7 +233,7 @@ class DraftingWorkflow:
             outcomes = list(pool.map(one, plans))
 
         drafted: dict[str, list[DraftedCriterion]] = {}
-        refusals = list(state.get("refusals", []))
+        refusals: list[str] = []
         for plan, outcome in zip(plans, outcomes, strict=True):
             if isinstance(outcome, str):
                 refusals.append(outcome)
@@ -199,17 +241,20 @@ class DraftingWorkflow:
                 refusals.append(f"{plan.title}: no suitable precedent among the passages found.")
             else:
                 drafted[plan.facet] = outcome
-        return {"drafted": drafted, "refusals": refusals}
+        return drafted, refusals
 
-    def _assemble(self, state: State) -> State:
-        """Citation integrity, then order and number under the template headings."""
+    def _draft(self, state: State) -> State:
+        plans = [plan for plan in state["plan"] if plan.facet in state["evidence"]]
+        drafted, refusals = self._draft_topics(state, plans)
+        return {"drafted": drafted, "refusals": [*state.get("refusals", []), *refusals]}
+
+    def _screen(self, state: State) -> State:
+        """Citation integrity and repeats. What survives becomes a candidate claim."""
         kept: list[tuple[FacetPlan, DraftedCriterion, list[str]]] = []
-        rejected: list[RejectedClaim] = []
-        refusals = list(state.get("refusals", []))
+        rejected = list(state.get("rejected", []))
         seen: set[str] = set()
         for plan in state["plan"]:
             shown = {e.passage_id for e in state["evidence"].get(plan.facet, [])}
-            before = len(kept)
             for criterion in state["drafted"].get(plan.facet, []):
                 valid = [pid for pid in dict.fromkeys(criterion.cited_passage_ids) if pid in shown]
                 fingerprint = " ".join(criterion.text.lower().split())
@@ -221,22 +266,131 @@ class DraftingWorkflow:
                     seen.add(fingerprint)
                     kept.append((plan, criterion, valid))
                     continue
-                rejected.append(RejectedClaim(facet=plan.facet, text=criterion.text, reason=reason))
-            if plan.facet in state["drafted"] and len(kept) == before:
-                refusals.append(f"{plan.title}: every drafted criterion failed the citation check.")
+                item = RejectedClaim(facet=plan.facet, text=criterion.text, reason=reason)
+                if item not in rejected:
+                    rejected.append(item)
+
+        repeats = self._near_duplicates([c.text for _, c, _ in kept], [c.kind for _, c, _ in kept])
+        for index in sorted(repeats, reverse=True):
+            plan, criterion, _ = kept.pop(index)
+            rejected.append(
+                RejectedClaim(
+                    facet=plan.facet, text=criterion.text,
+                    reason="says the same as an earlier criterion in other words",
+                )
+            )  # fmt: skip
+
+        # a claim judged on the first pass keeps its verdict through a repair
+        previous = {(c.facet, c.text): c for c in state.get("candidates", [])}
+        candidates = [
+            previous.get((plan.facet, criterion.text))
+            or Claim(
+                number=0, section=SECTIONS[criterion.kind], facet=plan.facet, kind=criterion.kind,
+                text=criterion.text, cited_passage_ids=valid, adapted=criterion.adapted,
+                adaptation_note=criterion.adaptation_note,
+            )
+            for plan, criterion, valid in kept
+        ]  # fmt: skip
+        return {"candidates": candidates, "rejected": rejected}
+
+    def _near_duplicates(self, texts: list[str], kinds: list[str]) -> set[int]:
+        """Indexes of criteria that repeat an earlier one of the same kind in other words."""
+        if self.embedder is None or len(texts) < 2:
+            return set()
+        vectors = self.embedder.embed(texts)  # unit length, so a dot product is the cosine
+        dropped: set[int] = set()
+        for later in range(1, len(texts)):
+            for earlier in range(later):
+                if earlier in dropped or kinds[earlier] != kinds[later]:
+                    continue
+                similarity = sum(
+                    a * b for a, b in zip(vectors[earlier], vectors[later], strict=True)
+                )
+                if similarity >= self.config.duplicate_similarity:
+                    dropped.add(later)
+                    break
+        return dropped
+
+    def _verify(self, state: State) -> State:
+        """Give every candidate a verdict. Claims judged on an earlier pass keep theirs."""
+        candidates = state["candidates"]
+        if self.verifier is None:
+            return {"candidates": candidates, "problems": {}}
+        verifier = self.verifier
+
+        def one(claim: Claim) -> Claim:
+            if claim.verdict is not None:
+                return claim
+            available = {
+                e.passage_id: Cited(e.passage_id, e.kind, e.text)
+                for e in state["evidence"].get(claim.facet, [])
+            }
+            result = verifier.verify(
+                kind=claim.kind, text=claim.text, cited_ids=claim.cited_passage_ids,
+                adapted=claim.adapted, available=available, budget=self._budget,
+            )  # fmt: skip
+            return claim.model_copy(
+                update={
+                    "verdict": result.verdict, "reasons": result.reasons,
+                    "entailment": result.entailment,
+                    "checks": [
+                        {"name": c.name, "status": c.status, "detail": c.detail}
+                        for c in result.checks
+                    ],
+                }
+            )  # fmt: skip
+
+        with ThreadPoolExecutor(max_workers=self.config.concurrency) as pool:
+            judged = list(pool.map(one, candidates))
+
+        # A topic is worth one more attempt when it was drafted and nothing usable is left.
+        problems: dict[str, list[str]] = {}
+        if self.config.repair and not state.get("repaired"):
+            for plan in state["plan"]:
+                if plan.facet not in state["drafted"]:
+                    continue
+                mine = [c for c in judged if c.facet == plan.facet]
+                if any(c.verdict != "unsupported" for c in mine):
+                    continue
+                problems[plan.facet] = [f'"{c.text}": {"; ".join(c.reasons)}' for c in mine] or [
+                    "every criterion cited a passage that is not in <passages>"
+                ]
+        return {"candidates": judged, "problems": problems}
+
+    def _repair(self, state: State) -> State:
+        """One bounded retry: redraft only the emptied topics, saying what was wrong."""
+        problems = state["problems"]
+        plans = [plan for plan in state["plan"] if plan.facet in problems]
+        redrafted, _ = self._draft_topics(state, plans, problems)
+        # A topic with no usable retry is emptied, so the screen does not bring back the
+        # first attempt. The first attempt's failed claims stay on the record.
+        retried = {plan.facet: redrafted.get(plan.facet, []) for plan in plans}
+        failed = [c for c in state["candidates"] if c.facet in problems]
+        return {
+            "drafted": {**state["drafted"], **retried},
+            "candidates": [c for c in state["candidates"] if c.facet not in problems],
+            "repaired": True,
+            "unsupported": [*state.get("unsupported", []), *failed],
+        }
+
+    def _assemble(self, state: State) -> State:
+        """Number what the gate let through, and decide whether the draft stands."""
+        judged = state["candidates"]
+        kept = [c for c in judged if c.verdict != "unsupported"]
+        unsupported = [
+            *state.get("unsupported", []),
+            *(c for c in judged if c.verdict == "unsupported"),
+        ]
+        refusals = list(state.get("refusals", []))
+        for plan in state["plan"]:
+            if plan.facet in state["drafted"] and not any(c.facet == plan.facet for c in kept):
+                refusals.append(f"{plan.title}: nothing drafted passed the checks.")
 
         claims: list[Claim] = []
-        for kind, section in SECTIONS.items():
-            for plan, criterion, valid in kept:
-                if criterion.kind == kind:
-                    number = 1 + sum(c.section == section for c in claims)
-                    claims.append(
-                        Claim(
-                            number=number, section=section, facet=plan.facet, kind=criterion.kind,
-                            text=criterion.text, cited_passage_ids=valid,
-                            adapted=criterion.adapted, adaptation_note=criterion.adaptation_note,
-                        )
-                    )  # fmt: skip
+        for section in SECTIONS.values():
+            for claim in (c for c in kept if c.section == section):
+                number = 1 + sum(c.section == section for c in claims)
+                claims.append(claim.model_copy(update={"number": number}))
 
         core = [plan for plan in state["plan"] if plan.core]
         covered = {claim.facet for claim in claims}
@@ -248,7 +402,7 @@ class DraftingWorkflow:
                 f"({', '.join(missing)}). A section with this many gaps would mislead, "
                 "so no draft was written."
             )
-        return {"claims": claims, "rejected": rejected, "refusals": refusals, "fatal": fatal}
+        return {"claims": claims, "unsupported": unsupported, "refusals": refusals, "fatal": fatal}
 
     # ---- the entry point ------------------------------------------------------------
 
@@ -279,6 +433,7 @@ class DraftingWorkflow:
             claims=[] if fatal else state.get("claims", []),
             refusals=fatal + state.get("refusals", []) if fatal else state.get("refusals", []),
             rejected=state.get("rejected", []),
+            unsupported=state.get("unsupported", []),
             evidence=state.get("evidence", {}),
             config_hash=content_hash(config),
             cost_usd=round(self._budget.spent_usd, 6),
@@ -288,7 +443,12 @@ class DraftingWorkflow:
             cached_calls=self._budget.cached_calls,
             latency_ms=round((time.perf_counter() - begin) * 1000, 1),
         )
-        if save_to is not None:
+        # A run in which no model call succeeded (an expired key, say) is a failed
+        # attempt, not a draft. Refusals reached by the workflow itself are kept.
+        attempted_nothing = self._budget.calls == 0 and any(
+            "drafting failed" in refusal for refusal in result.refusals
+        )
+        if save_to is not None and not attempted_nothing:
             result.draft_id = _save(save_to, raw, config, result)
         return result
 
@@ -311,13 +471,15 @@ def _save(
         )  # fmt: skip
         session.add(draft)
         session.flush()
-        for position, claim in enumerate(result.claims):
+        for position, claim in enumerate([*result.claims, *result.unsupported]):
             session.add(
                 DraftClaim(
                     draft_id=draft.id, position=position, section=claim.section,
                     facet=claim.facet, kind=claim.kind, text=claim.text,
                     cited_passage_ids=claim.cited_passage_ids, adapted=claim.adapted,
-                    adaptation_note=claim.adaptation_note,
+                    adaptation_note=claim.adaptation_note, verdict=claim.verdict,
+                    checks={"checks": claim.checks, "entailment": claim.entailment,
+                            "reasons": claim.reasons} if claim.verdict else None,
                 )
             )  # fmt: skip
         return draft.id

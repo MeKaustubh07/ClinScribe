@@ -6,7 +6,7 @@ ClinScribe drafts the eligibility-criteria section of a clinical trial protocol 
 
 ## Status
 
-**Weeks 1 and 2 of 7 complete, week 3 in progress: the reference library, the search layer, and a first drafting workflow.** The repository fetches every heart-failure Phase 2/3 trial from ClinicalTrials.gov, splits each into individual criteria, and searches them by keyword and by meaning, with guards against test leakage. Drafting, verification, review and the full evaluation follow.
+**Weeks 1 to 3 of 7 complete, week 4 in progress: the reference library, the search layer, the drafting workflow, and the code half of the verification gate.** The repository fetches every heart-failure Phase 2/3 trial from ClinicalTrials.gov, splits each into individual criteria, and searches them by keyword and by meaning, with guards against test leakage. Drafting, verification, review and the full evaluation follow.
 
 | | |
 |---|---|
@@ -14,7 +14,7 @@ ClinScribe drafts the eligibility-criteria section of a clinical trial protocol 
 | Criteria ("passages") | 24,025 |
 | Numeric facts extracted | 5,044 |
 | Hybrid search, exact recall in the top 10 / top 50 | 0.37 / 0.63 (ceiling 0.90) |
-| Tests | 146 |
+| Tests | 247 |
 
 The recall figures use automatic labels on numeric criteria only. Details, comparisons and limits are in the [evaluation report](docs/reports/evaluation.md).
 

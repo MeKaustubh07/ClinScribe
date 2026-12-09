@@ -214,3 +214,36 @@ What this shows:
 - **Decision:** keep the reranker at 50 candidates ([ADR 0008](../adr/0008-keep-the-reranker-at-50-candidates.md)). Doubling the pool is not distinguishably better at 10.
 
 Limits: the same as the week 2 baseline (numeric criteria only, automatic labels). One reranker model was tried. With exact@50 fixed by construction at a pool of 50, the comparison at 50 says nothing about that configuration.
+
+## Week 4 — The verification gate (code checks)
+
+How the gate decides is in [ADR 0010](../adr/0010-verification-gate.md). This section reports the part that needs no model.
+
+### Errors made on purpose
+
+A real criterion cited as its own source is supported by construction. Damage it in one known way and the right answer is known without a human label. 1,000 criteria carrying a readable threshold were sampled; reproduce with `uv run clinscribe eval-gate --n 1000 --seed gate-v1-large`.
+
+| Case | Cases | Rejected | Flagged for a person | Passed unnoticed | Not shown as supported |
+|---|---|---|---|---|---|
+| Untouched | 1,000 | 0 | 0 | 1,000 | (false alarms: 0%) |
+| Number changed | 862 | 857 | 5 | 0 | 100% |
+| Comparison reversed | 696 | 695 | 0 | 1 | 99.9% |
+| Unit swapped | 104 | 62 | 40 | 2 | 98.1% |
+| Kind flipped | 1,000 | 0 | 1,000 | 0 | 100% |
+| Cites a different criterion | 1,000 | 107 | 875 | 18 | 98.2% |
+
+- **Target met** for the three error types the plan names (number, comparison, kind): at least 95% required.
+- **The one reversed comparison that passed** is a sentence with three blood-pressure thresholds, where reversing one produced a threshold another part of the sentence already states. The two unit swaps that passed are similar multi-threshold sentences.
+- **The 18 different-criterion cases that passed are mostly correct to pass:** the other criterion states the same threshold.
+
+### What this does not show
+
+- **It is the favourable case.** The damaged claim keeps the source's wording, so both sides are read alike. Real drafts are reworded. The share of numeric claims the code could not check on real drafts is the number that matters, and it is not measured yet.
+- **About four criteria in five have no threshold the code can read.** For those the verdict depends on the second-model check, which has been built and tested with a stand-in only.
+- **No human labels are involved,** so nothing here measures false rejections of correctly reworded claims.
+
+### Found while building it
+
+- Running several first model calls at the same instant crashed the Python interpreter inside the TLS library's certificate check (seen twice; identified from the operating system's crash report). The first connection is now made by one thread alone.
+- A draft run in which no model call succeeded (an expired key) was being stored as a refused draft. It is no longer stored.
+

@@ -37,6 +37,7 @@ IMPLEMENTED_IN = {
     "R-020": "generation/workflow.py, generation/schemas.py, generation/prompts.py",
     "R-021": "generation/workflow.py, generation/checklist.py",
     "R-022": "core/llm.py, generation/workflow.py",
+    "R-030": "verification/checks.py, verification/entailment.py, verification/gate.py",
 }
 
 

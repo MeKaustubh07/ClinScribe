@@ -120,6 +120,7 @@ def draft(
     max_cost: float = typer.Option(0.50, help="stop making model calls after this many dollars"),
     rerank: bool = typer.Option(True, help="use the local reranker and its score floor"),
     cache: bool = typer.Option(True, help="reuse stored answers for identical requests"),
+    verify: bool = typer.Option(True, help="check every criterion against what it cites"),
     save: bool = typer.Option(True, help="store the draft in the database"),
     show_evidence: bool = typer.Option(False, help="also print the passages behind each topic"),
 ) -> None:
@@ -134,6 +135,7 @@ def draft(
     from clinscribe.retrieval.hybrid import HybridRetriever
     from clinscribe.retrieval.keyword import BM25Keyword
     from clinscribe.retrieval.rerank import LocalReranker
+    from clinscribe.verification.gate import Verifier
 
     settings = get_settings()
     factory = make_session_factory()
@@ -165,6 +167,15 @@ def draft(
         ),
         provider=llm,
         model=model_config,
+        # The second opinion always comes from the small model, whichever model drafts:
+        # it is cheap, and when the larger model drafts it is a different model.
+        verifier=Verifier(
+            llm if provider != "fake" else None,
+            ModelConfig("haiku", settings.haiku_model_id, *settings.haiku_prices, max_tokens=300),
+        )
+        if verify
+        else None,
+        embedder=embedder,
         retrieval_config={
             "keyword": keyword_leg.name, "embedding_model": embedder.model, "provider": provider,
         },
@@ -184,6 +195,18 @@ def draft(
                 )
     for item in result.rejected:
         typer.echo(f"removed: [{item.facet}] {item.text[:100]} -- {item.reason}", err=True)
+    for claim in result.unsupported:
+        typer.echo(
+            f"unsupported: [{claim.facet}] {claim.text[:100]} -- {'; '.join(claim.reasons)[:200]}",
+            err=True,
+        )
+    verdicts = [c.verdict for c in result.claims]
+    if verify:
+        typer.echo(
+            f"\nverdicts: {verdicts.count('supported')} supported, "
+            f"{verdicts.count('uncertain')} to check, {len(result.unsupported)} removed",
+            err=True,
+        )
     typer.echo(
         f"\n{len(result.claims)} criteria; {result.model_calls} model calls "
         f"({result.cached_calls} from cache); {result.input_tokens} tokens in, "
@@ -193,6 +216,39 @@ def draft(
     )
     if result.status == "refused":
         raise typer.Exit(code=2)
+
+
+@app.command("eval-gate")
+def eval_gate(
+    n: int = typer.Option(200, help="criteria to sample"),
+    seed: str = typer.Option("gate-v1"),
+    examples: bool = typer.Option(False, help="also print cases the checks got wrong"),
+) -> None:
+    """Damage real criteria on purpose and count how often the code checks notice."""
+    import json
+    from datetime import UTC, datetime
+
+    from clinscribe.evaluation import perturb
+    from clinscribe.evaluation.registry import corpus_version, record_run
+
+    factory = make_session_factory()
+    started = datetime.now(UTC)
+    result = perturb.run(factory, n, seed)
+    typer.echo(f"{'case':<11}{'n':>5}{'rejected':>10}{'flagged':>9}{'passed':>8}")
+    for kind, row in result["table"].items():
+        total = sum(row.values())
+        typer.echo(
+            f"{kind:<11}{total:>5}{row['rejected']:>10}{row['flagged']:>9}{row['passed']:>8}"
+        )
+    if examples:
+        typer.echo(json.dumps(result["examples"], indent=1, ensure_ascii=False))
+    run_id = record_run(
+        factory, kind="gate_perturbation",
+        config={"task": "gate_perturbation", "n": n, "seed": seed, "checks": "code_only"},
+        dataset_version=corpus_version(factory), split="dev",
+        metrics=result["table"], items={}, started_at=started,
+    )  # fmt: skip
+    typer.echo(f"run {run_id}")
 
 
 @app.command("compare-runs")

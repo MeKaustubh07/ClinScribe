@@ -132,8 +132,27 @@ class BedrockProvider:
     """
 
     TOOL_NAME = "record_result"
+    # Errors that are worth a second try. Access to a model can take a while to reach
+    # every server after it is granted, which shows up as "not found" on some calls.
+    TRANSIENT = ("ResourceNotFoundException", "ThrottlingException", "ServiceUnavailableException",
+                 "ModelTimeoutException", "InternalServerException")  # fmt: skip
 
-    def __init__(self, region: str, api_key: str | None = None, client: Any = None) -> None:
+    def __init__(
+        self,
+        region: str,
+        api_key: str | None = None,
+        client: Any = None,
+        attempts: int = 3,
+        wait_seconds: float = 2.0,
+    ) -> None:
+        self._attempts = attempts
+        self._wait_seconds = wait_seconds
+        # The first secure connection is made by one thread alone. Several threads
+        # opening their first connection at the same instant crashed the interpreter
+        # inside the TLS library's certificate check (seen twice; the crash report
+        # pointed there). Once one connection has been verified, the rest are safe.
+        self._first_call = threading.Lock()
+        self._connected = False
         if client is None:
             import boto3  # imported here so tests need no AWS configuration
             from botocore.config import Config
@@ -151,13 +170,12 @@ class BedrockProvider:
     def generate(
         self, system: str, user: str, schema: type[BaseModel], config: ModelConfig
     ) -> LLMResult:
-        begin = time.perf_counter()
-        response = self._client.converse(
-            modelId=config.model_id,
-            system=[{"text": system}],
-            messages=[{"role": "user", "content": [{"text": user}]}],
-            inferenceConfig={"maxTokens": config.max_tokens, "temperature": config.temperature},
-            toolConfig={
+        request = {
+            "modelId": config.model_id,
+            "system": [{"text": system}],
+            "messages": [{"role": "user", "content": [{"text": user}]}],
+            "inferenceConfig": {"maxTokens": config.max_tokens, "temperature": config.temperature},
+            "toolConfig": {
                 "tools": [
                     {
                         "toolSpec": {
@@ -169,7 +187,21 @@ class BedrockProvider:
                 ],
                 "toolChoice": {"tool": {"name": self.TOOL_NAME}},
             },
-        )
+        }
+        begin = time.perf_counter()
+        for attempt in range(1, self._attempts + 1):
+            try:
+                if self._connected:
+                    response = self._client.converse(**request)
+                else:
+                    with self._first_call:
+                        response = self._client.converse(**request)
+                        self._connected = True
+                break
+            except Exception as error:
+                if type(error).__name__ not in self.TRANSIENT or attempt == self._attempts:
+                    raise
+                time.sleep(self._wait_seconds * attempt)  # 2 s, then 4 s
         latency_ms = (time.perf_counter() - begin) * 1000
         blocks = response["output"]["message"]["content"]
         arguments = next((b["toolUse"]["input"] for b in blocks if "toolUse" in b), None)
