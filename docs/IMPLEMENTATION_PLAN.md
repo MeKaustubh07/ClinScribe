@@ -630,3 +630,25 @@ How this plan prepares for it:
 ---
 
 *Trial data: ClinicalTrials.gov, US National Library of Medicine. Not for clinical use.*
+
+### 11.3 The comparison every demonstration is built around
+
+Decided in week 4. The pitch and the video lead with one trial description run three ways, with the **same model** in each, so that the difference can only come from the workflow:
+
+| Setup | What the model gets | What it shows |
+|---|---|---|
+| A. Model alone | Only the trial description | A fluent section with no sources; numbers cannot be checked |
+| B. Model + retrieval | The description and retrieved passages; must cite | What the search layer adds |
+| C. Model + retrieval + gate | As B, then every criterion checked | What verification adds: errors removed or flagged, with reasons |
+
+- Run for both drafting models (six columns). The cost question to answer honestly: does the small model with the gate show the reviewer as few wrong criteria as the large model alone?
+- Measures: share of criteria traceable to a precedent; share of thresholds matching a real trial; wrong criteria reaching the reviewer unflagged; reviewer effort (flagged lines out of all lines); cost and time per draft; and the gate's cost in correct criteria wrongly flagged or removed.
+- Setup A cannot be scored on citations (it was given nothing to cite); it is scored on thresholds and topic coverage.
+- No deliberately weak model is added to flatter the result.
+- Where it lands: setup A and the three-way run in week 5; a "compare with model alone" view on the review screen in week 6; the opening scene of the video.
+
+### 11.4 A second domain, to show the engine is general (optional, after week 7)
+
+The medical corpus stays the flagship. Five files are specific to it: the registry client and schema, the criteria parser, the units table, the topic checklist, and a few lines of prompt. The plan is to put those behind a "domain pack" setting, with heart failure as the first pack, and add one small second pack of a few hundred documents without full evaluation. Candidates, in order of fit: public tender eligibility (qualifying and disqualifying conditions with thresholds, open procurement data); security policy sections (familiar to engineering interviewers, and linked to 11.1). Search, reranking, the provider layer, the workflow, the gate, the registry and deployment are unchanged.
+
+A reranker comparison is added to week 5: the current small model against `BAAI/bge-reranker-base` and a biomedical cross-encoder, on the human-labelled trials.

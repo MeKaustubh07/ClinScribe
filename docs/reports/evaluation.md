@@ -226,21 +226,53 @@ A real criterion cited as its own source is supported by construction. Damage it
 | Case | Cases | Rejected | Flagged for a person | Passed unnoticed | Not shown as supported |
 |---|---|---|---|---|---|
 | Untouched | 1,000 | 0 | 0 | 1,000 | (false alarms: 0%) |
-| Number changed | 862 | 857 | 5 | 0 | 100% |
-| Comparison reversed | 696 | 695 | 0 | 1 | 99.9% |
-| Unit swapped | 104 | 62 | 40 | 2 | 98.1% |
+| Number changed | 863 | 858 | 5 | 0 | 100% |
+| Comparison reversed | 692 | 691 | 0 | 1 | 99.9% |
+| Unit swapped | 103 | 62 | 39 | 2 | 98.1% |
 | Kind flipped | 1,000 | 0 | 1,000 | 0 | 100% |
-| Cites a different criterion | 1,000 | 107 | 875 | 18 | 98.2% |
+| Cites a different criterion | 1,000 | 106 | 874 | 20 | 98.0% |
 
 - **Target met** for the three error types the plan names (number, comparison, kind): at least 95% required.
 - **The one reversed comparison that passed** is a sentence with three blood-pressure thresholds, where reversing one produced a threshold another part of the sentence already states. The two unit swaps that passed are similar multi-threshold sentences.
-- **The 18 different-criterion cases that passed are mostly correct to pass:** the other criterion states the same threshold.
+- **The 20 different-criterion cases that passed are mostly correct to pass:** the other criterion states the same threshold.
 
 ### What this does not show
 
 - **It is the favourable case.** The damaged claim keeps the source's wording, so both sides are read alike. Real drafts are reworded. The share of numeric claims the code could not check on real drafts is the number that matters, and it is not measured yet.
 - **About four criteria in five have no threshold the code can read.** For those the verdict depends on the second-model check, which has been built and tested with a stand-in only.
 - **No human labels are involved,** so nothing here measures false rejections of correctly reworded claims.
+
+### The first draft through the whole gate
+
+One example trial (`examples/hfref_phase3.json`), drafted by Claude Haiku 4.5 and checked by the code and by a second Haiku call per claim. One draft is an illustration, not a measurement.
+
+| | Before the gate (week 3) | With the gate |
+|---|---|---|
+| Criteria in the draft | 43 | 31 |
+| Shown as supported | (no verdicts) | 26 |
+| Flagged for the reviewer | (none) | 5 |
+| Removed, kept on record | (none) | 1 |
+| Model calls | 24 | 56 (24 drafting, 32 checking) |
+| Cost | $0.063 | $0.118 |
+| Time | about 20 s | about 35 s |
+
+The draft is shorter mainly because the prompt now asks for one criterion per topic unless the precedents hold separate conditions.
+
+What the gate did with the 32 claims it judged:
+
+| Check | Pass | Flag | Fail | Nothing to check |
+|---|---|---|---|---|
+| Citation | 32 | | 0 | |
+| Kind (inclusion/exclusion) | 31 | 1 | | |
+| Thresholds | 11 | | 0 | 21 |
+| Other numbers | 10 | 0 | | 22 |
+| Second model | 29 entails | 2 neutral | 1 contradicts | |
+
+- **The removed claim was a real alteration.** The source excludes patients whose signs "prove that chronic heart failure is aggravated and intravenous drug therapy is required". The draft wrote "indicate … may be required", which widens who is excluded, and did not declare the change. No number was involved, so only the second model could catch it.
+- **The flipped kind was caught.** "A negative pregnancy test is required", written as an inclusion, cites an exclusion passage. It is flagged, not removed, because it may be a fair restatement.
+- **Three flags are the drafter's own declared changes** (for example a diastolic limit it altered), which always go to the reviewer.
+- **Two of three claims had no threshold for code to check** (21 of 32). For those the verdict rests on the second model alone, which is why its agreement with human labels is the next thing to measure.
+- **Every numeric claim was checkable** after one fix: the draft wrote "18 years of age or older", which the fact extractor could not read. That wording is now handled (44 criteria in the corpus gain an age fact; 22 sampled, all correct), taking the corpus from 5,022 to 5,066 facts. The week 2 and 3 retrieval figures were measured before this change and have not been re-run.
 
 ### Found while building it
 

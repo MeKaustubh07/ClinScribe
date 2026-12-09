@@ -145,6 +145,46 @@ def extract_facts(text: str) -> list[Fact]:
                 if fact not in facts:
                     facts.append(fact)
     facts.extend(fact for fact in _nyha_facts(text) if fact not in facts)
+    for fact in _age_phrase_facts(text):
+        # only where the general rules found no age at all: these are fallbacks
+        if not any(existing.variable == "age" for existing in facts):
+            facts.append(fact)
+    return facts
+
+
+# Ages written with the number first and the comparison in words, which the general
+# rules miss because they look for the comparison next to the number:
+#   "18 years of age or older"   "21 years old and above"   "18 years or older"
+#   "older than 18 years"        "younger than 80 years"
+# With a bare "years", only older/younger/over/under count: "10 years or more" is
+# usually a duration (of diabetes, of smoking), not an age.
+_AGE_NUMBER_FIRST = re.compile(
+    r"(?<![\d.,<>≤≥=/-])(?<![<>≤≥=] )(?P<num>\d{1,3})\s*(?:years?|yrs?)"
+    r"(?:(?P<marked>\s+of\s+age|\s+old)\s*,?\s*(?:or|and)\s+"
+    r"(?P<word1>older|above|over|more|greater|younger|below|under|less)"
+    r"|\s*,?\s*(?:or|and)\s+(?P<word2>older|over|younger|under))\b",
+    re.IGNORECASE,
+)
+_AGE_COMPARATIVE = re.compile(
+    r"\b(?P<word>older|younger)\s+than\s+(?P<num>\d{1,3})\s*(?:years?|yrs?)?\b(?!\s*(?:weeks?|months?|days?))",
+    re.IGNORECASE,
+)
+_YOUNGER = {"younger", "below", "under", "less"}
+
+
+def _age_phrase_facts(text: str) -> list[Fact]:
+    facts: list[Fact] = []
+    for match in _AGE_NUMBER_FIRST.finditer(text):
+        word = (match["word1"] or match["word2"]).lower()
+        fact = _make("age", "<=" if word in _YOUNGER else ">=", float(match["num"]), None,
+                     "years", match.group(0))  # fmt: skip
+        if fact and fact not in facts:
+            facts.append(fact)
+    for match in _AGE_COMPARATIVE.finditer(text):
+        symbol = ">" if match["word"].lower() == "older" else "<"
+        fact = _make("age", symbol, float(match["num"]), None, "years", match.group(0))
+        if fact and fact not in facts:
+            facts.append(fact)
     return facts
 
 

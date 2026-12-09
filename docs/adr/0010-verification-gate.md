@@ -1,6 +1,6 @@
 # ADR 0010: How the verification gate decides
 
-**Status:** accepted (week 4). The code checks are measured; the model check is built and tested with a stand-in, and its real behaviour is still to be measured.
+**Status:** accepted (week 4). The code checks are measured. The model check has run on one real draft; its agreement with human labels is still to be measured.
 
 ## Context
 The first real draft (week 3) showed what a drafting model gets wrong even when told not to: it filed an exclusion passage as an inclusion, repeated itself in different words, and changed thresholds it marked as "adapted". Every criterion cited a real passage, so citation checking alone caught none of this.
@@ -38,21 +38,21 @@ Further rules:
 | Case | Cases | Rejected (definite) | Flagged (to a person) | Passed unnoticed |
 |---|---|---|---|---|
 | Untouched (a false alarm would be rejected or flagged) | 1,000 | 0 | 0 | 1,000 |
-| Number changed | 862 | 857 | 5 | 0 |
-| Comparison reversed | 696 | 695 | 0 | 1 |
-| Unit swapped, number kept | 104 | 62 | 40 | 2 |
+| Number changed | 863 | 858 | 5 | 0 |
+| Comparison reversed | 692 | 691 | 0 | 1 |
+| Unit swapped, number kept | 103 | 62 | 39 | 2 |
 | Kind flipped (inclusion ↔ exclusion) | 1,000 | 0 | 1,000 | 0 |
-| Cites a different criterion | 1,000 | 107 | 875 | 18 |
+| Cites a different criterion | 1,000 | 106 | 874 | 20 |
 
 The plan's target was at least 95% of number, comparison and kind errors not shown as supported; the result is 100%, 99.9% and 100%, with no false alarms on untouched text.
 
 Read with care:
-- **The 18 "wrong citation" cases that passed are mostly not errors.** The other criterion happened to state the same threshold ("LVEF ≤ 40%" cited to another trial's "LVEF ≤ 40%").
+- **The 20 "wrong citation" cases that passed are mostly not errors.** The other criterion happened to state the same threshold ("LVEF ≤ 40%" cited to another trial's "LVEF ≤ 40%").
 - **This is the easy case for the code.** The claim is the passage's own wording with one edit, so the extractor reads both sides the same way. A drafting model rewords, and rewording is where the extractor may fall silent. That shows up as "not checked", which is measured on real drafts next.
 - **Only criteria with a threshold the extractor can read are sampled** (about one in five). For the rest, the code checks have little to say and the verdict rests on the second model.
 - Unit swaps are caught less often as a definite error because a nonsensical unit makes the extractor stay silent; those become flags.
 
 ## Not done yet
-- Entailment on real drafts: agreement with human labels, and how often it says "neutral" (too often and the tool is useless). Needs model access and the calibration labels.
+- Entailment against human labels. On the one real draft so far it said "entails" for 29 of 32 claims, "neutral" for 2 and "contradicts" for 1 (see the evaluation report); whether those calls are right needs the calibration labels.
 - The false-rejection rate on human-labelled supported pairs (plan target: at most 10%).
 - The managed guardrail (grounding and denied topics). It needs a cloud resource created on the account, which the current plan level does not allow from the tools available; it is moved to the deployment week.

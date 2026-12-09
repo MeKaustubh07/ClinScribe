@@ -12,9 +12,9 @@ ClinScribe drafts the eligibility-criteria section of a clinical trial protocol 
 |---|---|
 | Trials stored | 1,323 of 1,323 reported by the registry |
 | Criteria ("passages") | 24,025 |
-| Numeric facts extracted | 5,044 |
+| Numeric facts extracted | 5,066 |
 | Hybrid search, exact recall in the top 10 / top 50 | 0.37 / 0.63 (ceiling 0.90) |
-| Tests | 247 |
+| Tests | 259 |
 
 The recall figures use automatic labels on numeric criteria only. Details, comparisons and limits are in the [evaluation report](docs/reports/evaluation.md).
 

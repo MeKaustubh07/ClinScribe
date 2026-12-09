@@ -117,3 +117,41 @@ def test_two_thresholds_for_one_variable_are_still_both_read():
 def test_raw_span_shows_where_the_fact_was_read():
     (fact,) = extract_facts("LVEF ≤ 40% within 6 months")
     assert fact.raw_span == "≤ 40%"
+
+
+@pytest.mark.req("R-006")
+@pytest.mark.parametrize(
+    ("text", "operator", "value"),
+    [
+        # found when the first verified draft wrote an age this way and the gate could
+        # not read it back
+        ("Adults 18 years of age or older", ">=", 18.0),
+        ("Men and women 21 years of age or above", ">=", 21.0),
+        ("18 years of age and older", ">=", 18.0),
+        ("Participants 18 years or older at screening", ">=", 18.0),
+        ("Patients 80 years old or younger", "<=", 80.0),
+        ("Patients older than 18 years", ">", 18.0),
+        ("Subjects younger than 85 years", "<", 85.0),
+    ],
+)
+def test_age_written_with_the_number_first(text, operator, value):
+    facts = [f for f in extract_facts(text) if f.variable == "age"]
+    assert [(f.operator, f.value) for f in facts] == [(operator, value)]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Diabetes for 10 years or more",  # a duration, not an age
+        "Follow-up of 5 years or more",
+        "Older than 6 months at enrolment",  # not years
+        "History of smoking: 20 pack-years or more",
+    ],
+)
+def test_durations_are_not_read_as_ages(text):
+    assert [f for f in extract_facts(text) if f.variable == "age"] == []
+
+
+def test_the_new_age_rule_never_adds_a_second_age():
+    facts = [f for f in extract_facts("Age >= 18 years, i.e. 18 years of age or older")]
+    assert [(f.variable, f.operator, f.value) for f in facts] == [("age", ">=", 18.0)]
