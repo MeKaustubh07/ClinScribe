@@ -279,3 +279,92 @@ What the gate did with the 32 claims it judged:
 - Running several first model calls at the same instant crashed the Python interpreter inside the TLS library's certificate check (seen twice; identified from the operating system's crash report). The first connection is now made by one thread alone.
 - A draft run in which no model call succeeded (an expired key) was being stored as a refused draft. It is no longer stored.
 
+
+## Week 5 — Second labelling batch: ten trials the rules had not seen
+
+The labelled file is [`eval/gold/v1/batch2_sections.csv`](../../eval/gold/v1/batch2_sections.csv): 210 criteria from ten trials chosen by a seeded shuffle, none of them in the pilot. Reproduce the topic score with `uv run python scripts/score_facets.py batch2`.
+
+**How the labels were produced.** As in the pilot: first answers were filled in by the developer following guideline version 1, and the project owner reviewed every criterion with those answers visible. The owner changed four answers, all on the "one condition?" question. This is a reviewed set, not two independent readings.
+
+### The honest score for the topic guesser
+
+| Sheet | Rules were tuned on it? | Topic guess matches the label |
+|---|---|---|
+| Pilot, original rules | no | 156 of 207 (75.4%) |
+| Pilot, revised rules | **yes** | 193 of 207 (93.2%) |
+| **Batch 2, revised rules** | **no** | **156 of 210 (74.3%)** |
+
+**The revision did not generalise.** On trials it had not seen, the revised guesser is no better than the original was on the pilot. The 93% was fit to the examples, as the week 3 section warned it might be. Leaving out the 16 heading and procedural rows gives 142 of 194 (73.2%).
+
+Where the 54 misses fall:
+
+| Guess → label | Count | What happened |
+|---|---|---|
+| other → pulmonary | 11 | Mostly one trial of pulmonary hypertension in heart failure, written in abbreviations (mPAP, PVR, PAWP) the rules do not know |
+| other → background therapy | 5 | Heart-failure medicines named without the words the rule looks for |
+| other → valvular structural | 5 | One trial in patients with Fontan circulation, a congenital condition the rules have no word for |
+| recent event → HF diagnosis | 3 | "Hospitalisation" for heart failure read as a cardiovascular event |
+| HF diagnosis → other | 3 | Signs of fluid overload mentioning heart failure in passing |
+| All other pairs | 27 | One or two each |
+
+Two things follow. First, a keyword list fitted to ten trials mostly learns those ten trials: half the misses come from two trials with their own vocabulary. Second, this does not block the workflow, which does not use the guesser to draft (topics come from the fixed checklist and its search phrases); it is used to pre-fill labelling sheets and, later, to match draft criteria to reference criteria by topic. For that second use 74% is too low, so matching in week 5 will rest on the embedding and the language-model judge, with the rule-based topic as a hint only. The rules are **not** being revised again on this batch, because that would repeat the mistake; the batch stays as the held-out check.
+
+### The other judgements
+
+| Question | Pilot | Batch 2 |
+|---|---|---|
+| Filed under the right heading | 206 of 207 | 210 of 210 |
+| Numbers handled correctly | 200 of 207 (6 missed, 1 wrong) | 204 of 210 (5 missed, 1 wrong) |
+| A single condition | 191 of 207 | 188 of 210 (22 hold several) |
+| Heading-like or procedural lines | 10 of 207 | 16 of 210 |
+
+- **The five missed thresholds are again unusual spellings**, not unusual ideas: "< or = 35%", "> or = 18 years", "gm/dl", "kg/m*2", and a unit written once for two measurements ("NT-proBNP ≥ 300 or BNP ≥ 100 pg/mL"). Each will become a test and a fix, as the week 1 ones did.
+- **The one "wrong" is debatable**: the text gives a kidney value in mL/min and the extractor reported the standardised unit mL/min/1.73m². The numbers and comparisons are right.
+- **About one row in ten holds several conditions** (22 of 210), a little more than in the pilot. The guideline now has a table for this (version 1.1), added because the reviewer found the first answers too lenient.
+- **One row in thirteen is not a criterion** (headings and procedural lines), also a little more than in the pilot. These are removed before completeness is scored.
+
+### A page fault during review
+
+Four of the 210 "checked" marks did not save although the reviewer clicked them (two cards had no saved record at all; two had saved answers but no mark). The fault could not be reproduced in a test browser. The four were marked on the reviewer's statement that every card had been checked, and are recorded as such in the page's data. The page now keeps a mark saved from another window instead of dropping it.
+
+## Week 5 — Calibration: the gate and the second model against reviewed labels
+
+The labelled file is [`eval/calibration/v1/support_pairs.csv`](../../eval/calibration/v1/support_pairs.csv), following [its guideline](../../eval/calibration/v1/GUIDELINE.md): 100 pairs of a criterion and the passages it cites, each labelled supported, partly supported, unsupported or contradicted.
+
+**How the labels were produced, and what that limits.** First answers were filled in by the developer and were visible to the project owner, who reviewed every pair and changed none. The first answers came from a language model of the same family as the one being measured. The labels are therefore reviewer-confirmed first answers, not an independent reading, and agreement figures below are likely to flatter the model. They are reported as a first calibration, to be repeated on pairs labelled without a visible first answer before any figure is quoted as the judge's accuracy.
+
+### The 33 pairs altered on purpose
+
+All 33 were labelled as constructed: 27 contradicted (changed number, reversed comparison, swapped unit, flipped kind) and 6 unsupported (wrong citation). The labeller was not told which pairs these were.
+
+### The 67 real pairs: what the gate did, against the label
+
+These come from four drafts by the small model. Every claim the gate flagged or removed is included, and 37 of the 82 it passed, so the rows below are not in the proportions of a normal draft.
+
+| Gate verdict | Supported | Partly supported | Contradicted | Total |
+|---|---|---|---|---|
+| Supported (shown normally) | 31 | 6 | 0 | 37 |
+| Uncertain (shown with a warning) | 9 | 13 | 3 | 25 |
+| Unsupported (removed) | 0 | 5 | 0 | 5 |
+
+- **Nothing the reviewer called contradicted was shown as supported.** The three contradicted claims were all ones the drafter had declared as adapted, which always go to the reviewer.
+- **About one in six claims shown as supported was only partly supported** (6 of 37). In each the drafter added or dropped a detail: a time anchor, a drug name, a qualifier. Neither the code nor the second model caught these. This is the gate's main weakness.
+- **No fully supported claim was removed** (plan target: at most 10%). But 9 of the 40 supported claims were flagged, six of them only because the drafter marked them adapted when it had changed nothing that mattered.
+- **All five removals were partly supported, not contradicted.** As a result the rule was changed: only code removes a claim now (ADR 0010).
+
+### The second model alone
+
+| Second model said | Supported | Partly supported | Contradicted |
+|---|---|---|---|
+| Entails | 38 | 13 | 0 |
+| Neutral | 1 | 4 | 1 |
+| Contradicts | 0 | 6 | 2 |
+
+Treating "entails" as a claim of support and comparing with "supported" or not: agreement 51 of 65 (78%), Cohen's kappa 0.51, conventionally "moderate". The disagreement is almost all one kind: the model says "entails" for claims that add or soften a detail (13 cases), and says "contradicts" for some of the same kind (6 cases). It separates right from wrong well and handles the middle category poorly.
+
+### What follows
+
+- The second model's prompt needs an explicit instruction to look for added and dropped details, with examples from these pairs, and a "partly" answer of its own. That change will be tested on pairs it has not seen, since these 67 are now tuning data.
+- The "adapted" flag is noisy: 6 of 19 adapted claims were fully supported. The drafting prompt should say what counts as a change.
+- 65 pairs from four drafts is a small sample; every figure here is a direction, not a rate.
+

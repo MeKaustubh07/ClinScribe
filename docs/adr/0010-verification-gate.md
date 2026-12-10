@@ -19,12 +19,13 @@ Each claim is checked in a fixed order and leaves with one of three verdicts.
 
 | Verdict | When | What happens |
 |---|---|---|
-| **Unsupported** | citation fails; or a threshold differs from the citation; or the second model says "contradicts" | removed from the draft, kept in the record with the reason |
+| **Unsupported** | citation fails, or a threshold provably differs from the citation (both decided by code) | removed from the draft, kept in the record with the reason |
 | **Supported** | every code check passes or does not apply, and the second model says "entails" | shown normally |
 | **Uncertain** | anything else | shown with the reasons, for a person to decide |
 
 Further rules:
 
+0. **Only code removes a claim** (changed after calibration; see the end of this record). The second model's "contradicts" makes a claim uncertain and shows its reason.
 1. **Code first; the model is not asked when code has already proved an error.** It saves the call, and it means a persuasive second opinion can never overrule a wrong number.
 2. **"Fail" is reserved for what code is sure of.** A kind mismatch, a number the citation does not contain, or a threshold the code could not read are flags: they make the claim uncertain, never unsupported.
 3. **A claim the drafter declared "adapted" is always uncertain** (unless its citation is invalid). A deliberate change is a judgement about this trial, so a person makes it; it is neither deleted as an error nor waved through.
@@ -56,3 +57,17 @@ Read with care:
 - Entailment against human labels. On the one real draft so far it said "entails" for 29 of 32 claims, "neutral" for 2 and "contradicts" for 1 (see the evaluation report); whether those calls are right needs the calibration labels.
 - The false-rejection rate on human-labelled supported pairs (plan target: at most 10%).
 - The managed guardrail (grounding and denied topics). It needs a cloud resource created on the account, which the current plan level does not allow from the tools available; it is moved to the deployment week.
+
+## Changed after calibration (week 5)
+
+The first version removed a claim when the second model said "contradicts". The 100 reviewed pairs in `eval/calibration/v1/support_pairs.csv` showed what that did in practice on real drafts:
+
+| What the gate did | Reviewed label | Count |
+|---|---|---|
+| Removed (second model said "contradicts") | partly supported | 5 of 5 |
+| Removed | contradicted | 0 of 5 |
+
+Every removal was a claim with a softened or added detail ("may be required" for "is required"; a named drug where the source says "study drug"). Those are worth flagging, but a reviewer may well accept them with an edit, and deleting them hides the choice. Across all eight claims the model called "contradicts", the reviewer agreed on two.
+
+So the rule is now: only code removes. This is five cases from four drafts, so it is weak evidence for a rate; it is enough to show the direction of the error, and the change is the cautious one, since it moves claims from "deleted" to "shown with a warning".
+

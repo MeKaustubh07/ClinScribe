@@ -1,8 +1,13 @@
 """The three-way gate: every claim leaves with a verdict and the reasons for it.
 
     supported     every check passed, and the second model agrees the citation says so
-    uncertain     nothing is known to be wrong, but something needs a person
-    unsupported   a check found a definite error; removed from the draft, kept on record
+    uncertain     nothing is proven wrong, but something needs a person
+    unsupported   code found a definite error; removed from the draft, kept on record
+
+Only code can remove a claim. The second model can withhold "supported" and say why,
+but its "contradicts" sends the claim to a person; it does not delete it. When its
+removals were compared with human labels, every one was a claim the reviewer called
+partly supported (a softened or added detail), not a contradiction (ADR 0010).
 
 Order matters for cost and for trust. Code runs first. If code already proves the
 claim wrong, the model is never asked: the answer would change nothing.
@@ -49,7 +54,7 @@ def decide(checks: list[CheckResult], entailment: Label | None, adapted: bool) -
         # this trial is a judgement, so it always goes to a person, whatever the
         # checks say; a declared change is not an error to delete.
         return "uncertain"
-    if status.get("facts") == "fail" or entailment == "contradicts":
+    if status.get("facts") == "fail":
         return "unsupported"
     clean = all(s in ("pass", "not_applicable") for s in status.values())
     return "supported" if clean and entailment == "entails" else "uncertain"

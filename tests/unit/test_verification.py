@@ -141,9 +141,11 @@ def _checks(**status):
         (_checks(citation="fail"), None, False, "unsupported"),
         (_checks(citation="fail"), None, True, "unsupported"),  # even if declared adapted
         (_checks(facts="fail"), None, False, "unsupported"),
-        (_checks(), "contradicts", False, "unsupported"),
         # anything short of certain goes to a person
         (_checks(), "neutral", False, "uncertain"),
+        # the second model alone never removes a claim: its "contradicts" goes to a person
+        (_checks(), "contradicts", False, "uncertain"),
+        (_checks(facts="fail"), "contradicts", False, "unsupported"),  # code did; that removes it
         (_checks(), None, False, "uncertain"),  # the second model was never asked
         (_checks(polarity="flag"), "entails", False, "uncertain"),
         (_checks(numbers_present="flag"), "entails", False, "uncertain"),
@@ -187,7 +189,8 @@ def test_verifier_end_to_end():
                              "numbers_present: not written in any cited passage: 35"]  # fmt: skip
 
     verifier, _ = _verifier("contradicts")
-    assert verifier.verify(text="Reduced ejection fraction", **ask).verdict == "unsupported"
+    disputed = verifier.verify(text="Reduced ejection fraction", **ask)
+    assert disputed.verdict == "uncertain" and disputed.reasons == ["entailment: because"]
     verifier, _ = _verifier("neutral")
     unsure = verifier.verify(text="Reduced ejection fraction", **ask)
     assert unsure.verdict == "uncertain" and unsure.reasons == ["entailment: because"]

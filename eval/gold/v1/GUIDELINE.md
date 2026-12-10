@@ -1,4 +1,4 @@
-# Annotation guideline (version 1)
+# Annotation guideline (version 1.1)
 
 This guideline is for labelling the **gold sections**: the real eligibility criteria of a trial, cleaned up so they can be used as the reference when measuring completeness.
 
@@ -89,6 +89,17 @@ Only these variables count: LVEF, age, NYHA class, eGFR or creatinine clearance,
 
 `n` if it contains two or more separate conditions that could each be true or false on their own, such as "Age ≥ 18 years, LVEF ≤ 40% and NYHA class II–IV". A single condition with a qualifier ("LVEF ≤ 40% measured by echocardiography") is still `y`.
 
+"Same topic" is not the test. A row can be entirely about valve disease and still hold several conditions. The topic answers the facet question; this question is only about how many conditions there are.
+
+| The row says | Atomic? |
+|---|---|
+| One condition plus a qualifier or a method ("LVEF ≤ 40% by echocardiography") | `y` |
+| One condition plus examples of it ("severe lung disease, e.g. needing home oxygen") | `y` |
+| Several conditions joined by "and", "or", "and/or", each possible on its own ("mitral and/or aortic valve disease") | `n` |
+| A condition with a different limit for different groups ("≥ 300 in sinus rhythm, ≥ 900 in atrial fibrillation") | `n` |
+
+This matters when a draft is scored: a row marked `n` is split before the draft is compared with it, so marking it `y` would make a draft that covers one part look complete.
+
 ## How to work
 
 - Do one trial at a time, top to bottom. Reading the whole trial first helps.
@@ -99,6 +110,10 @@ Only these variables count: LVEF, age, NYHA class, eGFR or creatinine clearance,
 ## What the labels are used for
 
 Your answers measure three things: how often the parser files a criterion under the right heading, how accurate the fact extractor is, and how good the facet guesses are. Rows marked `atomic = n` show how often a second splitting step is needed. The labelled criteria, minus the rows noted `heading` or `procedural`, become the reference a draft is compared with.
+
+## What changed in version 1.1
+
+The table under "Is it atomic?" was added after the second batch. The reviewer found the first-pass answers too lenient on rows that list several conditions under one topic ("mitral and/or aortic valve disease … including outflow obstruction") and changed four of them.
 
 ## What changed from version 0
 
