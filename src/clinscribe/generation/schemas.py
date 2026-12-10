@@ -108,7 +108,8 @@ class DraftResult(BaseModel):
             for claim in (c for c in self.claims if c.section == section):
                 mark = " **(check)**" if claim.verdict == "uncertain" else ""
                 cites = ", ".join(claim.cited_passage_ids)
-                lines.append(f"{claim.number}. {claim.text}{mark} [{cites}]")
+                source = f" [{cites}]" if cites else ""  # the model-alone setup cites nothing
+                lines.append(f"{claim.number}. {claim.text}{mark}{source}")
                 lines += [f"    - check: {reason}" for reason in claim.reasons]
             lines.append("")
         if self.refusals:

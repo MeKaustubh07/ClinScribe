@@ -111,3 +111,58 @@ def test_schema_and_checklist_are_consistent():
         )  # fmt: skip
     with pytest.raises(ValidationError):  # unknown fields in a synopsis are refused
         Synopsis.model_validate({**SYNOPSIS.model_dump(), "notes": "extra"})
+
+
+def test_synopsis_from_a_registry_record_never_includes_the_eligibility_text():
+    from clinscribe.evaluation.synopsis import synopsis_from_record
+
+    record = {
+        "protocolSection": {
+            "identificationModule": {"officialTitle": "Drug X in Heart Failure"},
+            "conditionsModule": {"conditions": ["Heart Failure", "Diabetes"]},
+            "designModule": {"phases": ["PHASE2", "PHASE3"]},
+            "armsInterventionsModule": {
+                "interventions": [
+                    {"type": "DRUG", "name": "Drug X"},
+                    {"type": "DRUG", "name": "Placebo"},
+                ]
+            },
+            "descriptionModule": {
+                "briefSummary": "A study  of Drug X\nin adults with heart failure."
+            },
+            "outcomesModule": {"primaryOutcomes": [{"measure": "Cardiovascular death"}]},
+            "eligibilityModule": {"eligibilityCriteria": "Inclusion Criteria:\n* SECRET-THRESHOLD"},
+        }
+    }
+    synopsis = synopsis_from_record(record)
+    assert synopsis.indication == "Heart Failure; Diabetes" and synopsis.phase == "PHASE3"
+    assert synopsis.intervention == "Drug X; Placebo" and synopsis.intervention_type == "DRUG"
+    assert synopsis.population == "A study of Drug X in adults with heart failure."
+    assert synopsis.primary_endpoint == "Cardiovascular death"
+    assert "SECRET-THRESHOLD" not in synopsis.model_dump_json()
+
+
+def test_the_model_alone_baseline_has_no_sources_and_the_same_scope_rule():
+    from clinscribe.generation.baseline import draft_bare
+
+    provider = FakeProvider(
+        lambda *_: {
+            "criteria": [
+                {"kind": "exclusion", "text": "eGFR < 30 mL/min/1.73m2"},
+                {"kind": "inclusion", "text": "Age >= 18 years"},
+                {"kind": "inclusion", "text": "LVEF <= 40%"},
+            ]
+        }
+    )
+    result = draft_bare(provider, MODEL, SYNOPSIS)
+    assert [(c.section, c.number, c.text) for c in result.claims] == [
+        ("5.2", 1, "Age >= 18 years"), ("5.2", 2, "LVEF <= 40%"), ("5.3", 1, "eGFR < 30 mL/min/1.73m2"),
+    ]  # fmt: skip
+    assert all(c.cited_passage_ids == [] and c.verdict is None for c in result.claims)
+    assert result.evidence == {} and result.model_calls == 1
+    system, user = provider.calls[0]
+    assert "<passages>" not in user and "Chronic heart failure" in user  # nothing to cite from
+    assert "1. Age >= 18 years\n" in result.markdown()  # no empty brackets
+
+    outside = draft_bare(provider, MODEL, {**SYNOPSIS.model_dump(), "indication": "Psoriasis"})
+    assert outside.status == "refused" and len(provider.calls) == 1  # refused without a call

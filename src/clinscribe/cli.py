@@ -114,13 +114,23 @@ def eval_retrieval(
 
 @app.command()
 def draft(
-    synopsis: str = typer.Option(..., help="path to a trial description (JSON)"),
+    synopsis: str = typer.Option("", help="path to a trial description (JSON)"),
+    trial: str = typer.Option(
+        "",
+        help="or: an NCT ID in the library. Its description is built from the registry "
+        "record, and the trial and its family are removed from the search.",
+    ),
     model: str = typer.Option("haiku", help="haiku or sonnet"),
     provider: str = typer.Option("bedrock", help="bedrock, or fake (no account, no cost)"),
     max_cost: float = typer.Option(0.50, help="stop making model calls after this many dollars"),
     rerank: bool = typer.Option(True, help="use the local reranker and its score floor"),
     cache: bool = typer.Option(True, help="reuse stored answers for identical requests"),
     verify: bool = typer.Option(True, help="check every criterion against what it cites"),
+    setup: str = typer.Option(
+        "gated",
+        help="gated (search + checks, the full workflow), retrieval (search, no checks), "
+        "or bare (the model alone: no search, no citations)",
+    ),
     save: bool = typer.Option(True, help="store the draft in the database"),
     show_evidence: bool = typer.Option(False, help="also print the passages behind each topic"),
 ) -> None:
@@ -139,6 +149,9 @@ def draft(
 
     settings = get_settings()
     factory = make_session_factory()
+    if setup not in ("gated", "retrieval", "bare"):
+        raise typer.BadParameter("setup must be gated, retrieval or bare")
+    verify = verify and setup == "gated"
     if model not in ("haiku", "sonnet"):
         raise typer.BadParameter("model must be haiku or sonnet")
     prices = settings.haiku_prices if model == "haiku" else settings.sonnet_prices
@@ -180,11 +193,43 @@ def draft(
             "keyword": keyword_leg.name, "embedding_model": embedder.model, "provider": provider,
         },
     )  # fmt: skip
-    result = workflow.run(
-        json.loads(Path(synopsis).read_text()),
-        max_cost_usd=max_cost,
-        save_to=factory if save else None,
-    )
+    filters = None
+    if bool(synopsis) == bool(trial):
+        raise typer.BadParameter("give exactly one of --synopsis and --trial")
+    if trial:
+        from clinscribe.evaluation.synopsis import synopsis_from_record
+        from clinscribe.retrieval.types import RetrievalFilters
+
+        with factory() as session:
+            row = session.get(Trial, trial)
+            if row is None:
+                raise typer.BadParameter(f"{trial} is not in the library")
+            raw = session.get(RawStudy, (trial, row.current_hash))
+            if raw is None:
+                raise typer.BadParameter(f"no stored record for {trial}")
+        description = synopsis_from_record(raw.payload)
+        payload = description.model_dump()
+        filters = RetrievalFilters(
+            phases=(description.phase,),
+            exclude_nct_ids=frozenset({trial}),
+            exclude_family_ids=frozenset({row.family_id}),
+        )
+    else:
+        payload = json.loads(Path(synopsis).read_text())
+    if setup == "bare":
+        from dataclasses import replace
+
+        from clinscribe.generation import baseline
+        from clinscribe.generation.workflow import _save
+
+        bare_model = replace(model_config, max_tokens=4000)  # the whole section in one answer
+        result = baseline.draft_bare(llm, bare_model, payload, max_cost_usd=max_cost)
+        if save and result.model_calls:
+            result.draft_id = _save(factory, payload, baseline.run_config(bare_model), result)
+    else:
+        result = workflow.run(
+            payload, filters, max_cost_usd=max_cost, save_to=factory if save else None
+        )
     typer.echo(result.markdown())
     if show_evidence:
         for facet, passages in result.evidence.items():
