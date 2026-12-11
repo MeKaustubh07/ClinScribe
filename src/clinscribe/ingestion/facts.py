@@ -24,11 +24,11 @@ _OPERATOR_WORDS: list[tuple[str, str]] = [
     (r"greater\s+than\s+or\s+equal\s+to|more\s+than\s+or\s+equal\s+to|equal\s+to\s+or\s+greater\s+than"
      r"|equal\s+to\s+or\s+more\s+than|equal\s+or\s+(?:greater|more|higher)\s+than"
      r"|at\s+or\s+(?:above|over|greater\s+than|more\s+than|higher\s+than)"
-     r"|at\s+least|no\s+less\s+than|not\s+less\s+than|≥|>=|=>|≧", ">="),
+     r"|at\s+least|no\s+less\s+than|not\s+less\s+than|≥|>=|=>|≧|>\s*or\s*=|>\s*/\s*=", ">="),
     (r"less\s+than\s+or\s+equal\s+to|lower\s+than\s+or\s+equal\s+to|equal\s+to\s+or\s+less\s+than"
      r"|equal\s+or\s+(?:less|lower)\s+than|at\s+or\s+(?:below|under|less\s+than|lower\s+than)"
      r"|at\s+most|no\s+more\s+than|not\s+more\s+than|no\s+greater\s+than|not\s+exceeding"
-     r"|up\s+to|≤|<=|=<|≦", "<="),
+     r"|up\s+to|≤|<=|=<|≦|<\s*or\s*=|<\s*/\s*=", "<="),
     (r"greater\s+than|more\s+than|higher\s+than|above|over|exceeding|exceeds|>", ">"),
     (r"less\s+than|lower\s+than|below|under|<", "<"),
 ]  # fmt: skip

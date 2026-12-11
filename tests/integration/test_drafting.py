@@ -195,7 +195,8 @@ def test_filters_reach_the_search(retriever):
 
 
 def _judge(label):
-    return Verifier(FakeProvider(lambda *_: {"label": label, "reason": "judged"}), MODEL)
+    answer = {"differences": "none", "label": label, "reason": "judged"}
+    return Verifier(FakeProvider(lambda *_: answer), MODEL)
 
 
 def gated(retriever, drafter, verifier, **config):

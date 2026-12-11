@@ -31,6 +31,7 @@ from clinscribe.verification.entailment import Label, judge
 Verdict = Literal["supported", "uncertain", "unsupported"]
 _ENTAILMENT_STATUS: dict[str, Status] = {
     "entails": "pass",
+    "partial": "flag",
     "neutral": "flag",
     "contradicts": "fail",
 }

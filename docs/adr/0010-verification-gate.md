@@ -71,3 +71,7 @@ Every removal was a claim with a softened or added detail ("may be required" for
 
 So the rule is now: only code removes. This is five cases from four drafts, so it is weak evidence for a rate; it is enough to show the direction of the error, and the change is the cautious one, since it moves claims from "deleted" to "shown with a warning".
 
+## The second model's labels (week 5)
+
+The second model now answers entails, partial, neutral or contradicts, after listing the differences it found. Only "entails" allows a supported verdict; the other three make the claim uncertain and show the reason. The revised prompt passes fewer partly supported claims (13% of what it passes, down from 25%) and flags more fully supported ones (35%, up from 3%), measured on the pairs it was written from. The trade-off and a rejected third wording are in the evaluation report.
+

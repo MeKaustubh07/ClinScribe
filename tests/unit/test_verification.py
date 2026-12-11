@@ -143,6 +143,7 @@ def _checks(**status):
         (_checks(facts="fail"), None, False, "unsupported"),
         # anything short of certain goes to a person
         (_checks(), "neutral", False, "uncertain"),
+        (_checks(), "partial", False, "uncertain"),  # a detail was added or dropped
         # the second model alone never removes a claim: its "contradicts" goes to a person
         (_checks(), "contradicts", False, "uncertain"),
         (_checks(facts="fail"), "contradicts", False, "unsupported"),  # code did; that removes it
@@ -160,7 +161,7 @@ def test_verdict_table(checks, entailment, adapted, verdict):
 
 
 def _verifier(label: str) -> tuple[Verifier, FakeProvider]:
-    provider = FakeProvider(lambda *_: {"label": label, "reason": "because"})
+    provider = FakeProvider(lambda *_: {"differences": "none", "label": label, "reason": "because"})
     return Verifier(provider, MODEL), provider
 
 

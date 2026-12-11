@@ -49,7 +49,7 @@ VARIABLES: list[VariableSpec] = [
     ),
     VariableSpec(
         "egfr",
-        r"\be-?GFR\b|glomerular\s+filtration\s+rate|creatinine\s+clearance|\bCrCl\b",
+        r"\be-?GFR\b|\bGFR\b|glomerular\s+filtration\s+rate|creatinine\s+clearance|\bCrCl\b",
         "mL/min/1.73m2",
         {"ml/min/1.73m2": _same, "ml/min": _same},
         (5, 150),
@@ -149,8 +149,8 @@ UNIT_PATTERN = (
     r"|pg\s*/\s*mL|ng\s*/\s*L|pmol\s*/\s*L"
     r"|mmol\s*/\s*mol|mmol\s*/\s*L|mEq\s*/\s*L"
     r"|mm\s*Hg"
-    r"|g\s*/\s*dL|g\s*/\s*L"
-    r"|kg\s*/\s*m\s*(?:2|²|\^2)"
+    r"|gm?\s*/\s*dL|g\s*/\s*L"
+    r"|kg\s*/\s*m\s*(?:2|²|\^2|\*\s*2)"
     r"|bpm|beats\s*(?:/|per)\s*min(?:ute)?|b\s*/\s*min"
 )
 
@@ -160,6 +160,9 @@ def unit_key(raw_unit: str) -> str:
     key = re.sub(r"\s+", "", raw_unit.lower())
     key = key.replace("µ", "u").replace("μ", "u").replace("²", "2").replace("^2", "2")
     key = key.replace("minute", "min").replace("per", "/").replace(",", ".")
+    key = key.replace("*2", "2").replace(
+        "gm/dl", "g/dl"
+    )  # "kg/m*2", "gm/dl" as some records write them
     if key in {"percent", "/cent"}:
         return "%"
     if key in {"year", "years", "yr", "yrs"}:

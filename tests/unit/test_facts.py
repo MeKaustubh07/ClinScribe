@@ -155,3 +155,28 @@ def test_durations_are_not_read_as_ages(text):
 def test_the_new_age_rule_never_adds_a_second_age():
     facts = [f for f in extract_facts("Age >= 18 years, i.e. 18 years of age or older")]
     assert [(f.variable, f.operator, f.value) for f in facts] == [("age", ">=", 18.0)]
+
+
+@pytest.mark.req("R-006")
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        # spellings the second labelling batch found the extractor had missed
+        ("LVEF < or = 35%", ("lvef", "<=", 35.0)),
+        ("Age > or = 18 years", ("age", ">=", 18.0)),
+        ("Age >/= 18 years", ("age", ">=", 18.0)),
+        ("Hemoglobin < 9 gm/dl", ("hemoglobin", "<", 9.0)),
+        ("BMI > 45 kg/m*2", ("bmi", ">", 45.0)),
+        ("Estimated GFR < 30 mL/min/1.73m2", ("egfr", "<", 30.0)),  # "GFR" without the "e"
+    ],
+)
+def test_unusual_spellings_of_comparisons_and_units(text, expected):
+    facts = extract_facts(text)
+    assert [(f.variable, f.operator, f.value) for f in facts] == [expected]
+
+
+def test_a_unit_written_once_for_two_measurements_is_not_borrowed():
+    # "NT-proBNP >= 300 or BNP >= 100 pg/mL": the 300 has no unit of its own. Guessing
+    # that it shares the next one's would usually be right and sometimes badly wrong.
+    facts = extract_facts("NT-proBNP ≥ 300 or BNP ≥ 100 pg/mL")
+    assert [(f.variable, f.value) for f in facts] == [("bnp", 100.0)]

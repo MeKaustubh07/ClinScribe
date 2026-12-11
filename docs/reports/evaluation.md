@@ -318,7 +318,7 @@ Two things follow. First, a keyword list fitted to ten trials mostly learns thos
 | A single condition | 191 of 207 | 188 of 210 (22 hold several) |
 | Heading-like or procedural lines | 10 of 207 | 16 of 210 |
 
-- **The five missed thresholds are again unusual spellings**, not unusual ideas: "< or = 35%", "> or = 18 years", "gm/dl", "kg/m*2", and a unit written once for two measurements ("NT-proBNP ≥ 300 or BNP ≥ 100 pg/mL"). Each will become a test and a fix, as the week 1 ones did.
+- **The five missed thresholds are again unusual spellings**, not unusual ideas: "< or = 35%", "> or = 18 years", "gm/dl", "kg/m*2", and a unit written once for two measurements ("NT-proBNP ≥ 300 or BNP ≥ 100 pg/mL"). Four of the five are now fixed, each with a test ("< or =", "> or =", ">/=", "gm/dl", "kg/m*2"): 55 more criteria gain a threshold (16 sampled, all correct). A sixth gap turned up while writing the threshold score for week 5: "GFR" written without the "e" was not recognised, which 61 criteria use (14 sampled, all correct). Together these take the corpus to 5,189 facts. The fifth is left alone on purpose: borrowing a unit from the next measurement would be a guess.
 - **The one "wrong" is debatable**: the text gives a kidney value in mL/min and the extractor reported the standardised unit mL/min/1.73m². The numbers and comparisons are right.
 - **About one row in ten holds several conditions** (22 of 210), a little more than in the pilot. The guideline now has a table for this (version 1.1), added because the reviewer found the first answers too lenient.
 - **One row in thirteen is not a criterion** (headings and procedural lines), also a little more than in the pilot. These are removed before completeness is scored.
@@ -367,4 +367,28 @@ Treating "entails" as a claim of support and comparing with "supported" or not: 
 - The second model's prompt needs an explicit instruction to look for added and dropped details, with examples from these pairs, and a "partly" answer of its own. That change will be tested on pairs it has not seen, since these 67 are now tuning data.
 - The "adapted" flag is noisy: 6 of 19 adapted claims were fully supported. The drafting prompt should say what counts as a change.
 - 65 pairs from four drafts is a small sample; every figure here is a direction, not a rate.
+
+### A revised prompt for the second model, and what it traded
+
+The second model's prompt was rewritten to make it list what the claim adds, drops or changes before choosing a label, and to give it a "partial" answer. Scored with `uv run python scripts/score_judge.py` on the same 100 pairs. **These pairs were used to write the prompt, so this is a fit to tuning data, not a test.**
+
+On the 67 real pairs (the first prompt has a label for 65 of them):
+
+| | First prompt | Revised prompt |
+|---|---|---|
+| Claims it passed as supported | 51 | 30 |
+| ...of which only partly supported | 13 (25%) | 4 (13%) |
+| Fully supported claims it flagged | 1 of 39 (3%) | 14 of 40 (35%) |
+| Supported-or-not agreement | 78%, kappa 0.51 | 73%, kappa 0.47 |
+| Four-label agreement | not applicable | 70%, kappa 0.45 |
+
+On the 33 altered pairs the revised prompt labelled all 33 as constructed.
+
+- **The revision did not make the model more accurate; it moved the error.** It lets through far fewer partly supported claims and flags far more fully supported ones. Overall agreement is slightly lower.
+- **For a gate, that is the safer side to err on**, and the list of differences it now writes is shown to the reviewer, which is useful in itself. The cost is reviewer time: about a third of good claims would carry a warning.
+- **Most of the new false flags are one kind:** the claim takes some items from a longer list in the passage, and the model calls the left-out items a difference although the guideline says a narrower claim is supported.
+- **An attempt to fix that was rejected.** A third wording that spelled out "a narrower claim is still supported" left the real pairs almost unchanged (13 false flags instead of 14) and made the model pass two altered pairs with wrong numbers as supported. The altered pairs exist to catch exactly this, so that wording was dropped.
+- **The revised prompt is adopted for now**, with the over-flagging stated. Further tuning on these pairs would only fit them more closely. The next step is new pairs, labelled without a visible first answer, to see which of these figures hold.
+
+One engineering note: the small model sometimes returned a list field as a single string, which failed validation and lost the judgement. The field is now plain text.
 
