@@ -269,6 +269,9 @@ def eval_drafts(
     models: str = typer.Option("haiku,sonnet", help="drafting models, comma-separated"),
     max_cost: float = typer.Option(15.0, help="stop starting new trials after this many dollars"),
     seed: str = typer.Option("threeway-v1"),
+    threshold_rows: int = typer.Option(
+        0, help="rows per measurement in the threshold table; 0 = search passages only"
+    ),
 ) -> None:
     """Draft each test trial three ways (model alone, with search, with search and
     checks) on the same model, and score all three with the same ruler."""
@@ -276,6 +279,7 @@ def eval_drafts(
 
     from clinscribe.core.llm import BedrockProvider, CachingProvider, ModelConfig
     from clinscribe.evaluation.compare import run_comparison
+    from clinscribe.generation.thresholds import ThresholdTable
     from clinscribe.retrieval.dense import DenseSearch
     from clinscribe.retrieval.hybrid import HybridRetriever
     from clinscribe.retrieval.keyword import BM25Keyword
@@ -302,6 +306,8 @@ def eval_drafts(
         ModelConfig("haiku", settings.haiku_model_id, *settings.haiku_prices, max_tokens=500),
         embedder, n=n, seed=seed, max_cost_usd=max_cost,
         retrieval_config={"keyword": keyword_leg.name, "embedding_model": embedder.model},
+        threshold_table=ThresholdTable(factory, per_group=threshold_rows)
+        if threshold_rows else None,
         log=lambda line: typer.echo(line, err=True),
     )  # fmt: skip
     typer.echo(json.dumps(result, indent=1))
@@ -334,6 +340,9 @@ def eval_coverage(
     n: int = typer.Option(40, help="trials"),
     seed: str = typer.Option("coverage-tune"),
     skip_run: int = typer.Option(None, help="leave out the trials of this comparison run"),
+    tables: str = typer.Option("", help="threshold-table sizes to add, e.g. 3,5,8"),
+    contexts: str = typer.Option("none,indication"),
+    ks: str = typer.Option("8,16"),
 ) -> None:
     """How many of the real trial's thresholds reach the drafter, for several ways of
     searching. Uses no model."""
@@ -353,9 +362,51 @@ def eval_coverage(
     )  # fmt: skip
     result = evidence_coverage(
         factory, retriever, n=n, seed=seed, skip_run=skip_run,
+        ks=tuple(int(k) for k in ks.split(",")), contexts=tuple(contexts.split(",")),
+        table_sizes=tuple(int(t) for t in tables.split(",") if t),
         log=lambda line: typer.echo(line, err=True),
     )  # fmt: skip
     typer.echo(json.dumps(result, indent=1))
+
+
+@app.command("mismatches")
+def mismatches(draft: int = typer.Option(None, help="only this draft")) -> None:
+    """Claims whose threshold runs the opposite way to their source, not yet reviewed."""
+    from clinscribe.review.decisions import open_mismatches
+
+    rows = open_mismatches(make_session_factory(), draft)
+    for row in rows:
+        typer.echo(f"claim {row['claim_id']} (draft {row['draft_id']}, {row['kind']}, "
+                   f"{row['facet']}): {row['generated_text']}")  # fmt: skip
+        for m in row["mismatches"]:
+            typer.echo(f"    draft says   {m['generated']}")
+            typer.echo(f"    source says  {m['source']}  [{m['source_passage_id']}]")
+            typer.echo(f"    source text  {' '.join(m['source_text'].split())}")
+    typer.echo(f"{len(rows)} awaiting review")
+
+
+@app.command("review-claim")
+def review_claim(
+    claim: int = typer.Argument(..., help="claim id, as listed by `mismatches`"),
+    decision: str = typer.Option(..., help="accept_generated, accept_source, edit or reject"),
+    cause: str = typer.Option(..., help="source_error, model_error, neither or undetermined"),
+    reviewer: str = typer.Option(..., help="who decided"),
+    final_text: str = typer.Option(None, help="the wording to use, for an edit"),
+    note: str = typer.Option(None),
+) -> None:
+    """Record a reviewer's decision on a claim. Decisions are never changed; a second
+    decision on the same claim is added after the first."""
+    from clinscribe.review.decisions import record_review
+
+    try:
+        review_id = record_review(
+            make_session_factory(), claim, decision=decision, cause=cause, reviewer=reviewer,
+            final_text=final_text, note=note,
+        )  # fmt: skip
+    except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=2) from error
+    typer.echo(f"recorded as review {review_id}")
 
 
 @app.command("eval-gate")

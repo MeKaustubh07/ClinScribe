@@ -180,3 +180,18 @@ def test_a_unit_written_once_for_two_measurements_is_not_borrowed():
     # that it shares the next one's would usually be right and sometimes badly wrong.
     facts = extract_facts("NT-proBNP ≥ 300 or BNP ≥ 100 pg/mL")
     assert [(f.variable, f.value) for f in facts] == [("bnp", 100.0)]
+
+
+def test_a_name_followed_by_its_abbreviation_does_not_take_the_previous_number():
+    # found in real drafts: the gate removed a correct criterion because NT-proBNP was
+    # read as both ">= 300" (BNP's number) and "> 300"
+    facts = extract_facts(
+        "Brain natriuretic peptide (BNP) ≥ 300 pg/mL or N-terminal pro-BNP (NT-proBNP) > 300 pg/mL"
+    )
+    assert {(f.variable, f.operator, f.value) for f in facts} == {
+        ("bnp", ">=", 300.0), ("nt_probnp", ">", 300.0),
+    }  # fmt: skip
+    # the value-first form still works when no abbreviation follows
+    assert [(f.variable, f.operator, f.value) for f in extract_facts("≤ 40% LVEF")] == [
+        ("lvef", "<=", 40.0)
+    ]

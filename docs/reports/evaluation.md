@@ -575,3 +575,75 @@ Until now one reranker model had been tried. Three were compared on the first 60
 - **No change is made on this evidence.** 60 trials is too few to switch a default when the lower end of the gain is half a point. The 12-layer model is the candidate to confirm on all 200 trials, and it matters more now that the search has been shown to be the bottleneck for drafting.
 - **Not tried:** `BAAI/bge-reranker-base` (1 GB) and a biomedical cross-encoder. The first is too slow to evaluate on the 8 GB laptop this runs on in reasonable time; the second is not available in the local runtime used here and would need a separate export. Both are left for the deployment machine.
 - With only 60 trials the 6-layer model's gain over no reranker is within noise here; on 200 trials it is not (see above). This is the same model and the same method, and shows how much 60 trials can and cannot tell.
+
+## Week 5 — Threshold table, and a gate that no longer picks a side
+
+Two changes followed from the diagnostics above. Both were re-measured on the same 30 comparison trials. Runs: 30 (search passages only) and 31 (with the threshold table), both under the changed gate; drafting calls that had not changed were answered from the cache, and the new ones cost $4.68 in total.
+
+Two smaller fixes were made on the way and apply to every figure in this section: the fact extractor no longer reads "BNP ≥ 300 or N-terminal pro-BNP (NT-proBNP) > 300" as two limits on NT-proBNP (the corpus went from 5,189 to 5,176 facts), and the gate no longer treats a number it could not read in the source as proof that the draft is wrong.
+
+### The threshold table: more evidence reached the drafter; the drafts did not get closer
+
+For each topic that carries a number, the drafter is now also given a table built from the stored facts: the thresholds precedent trials set, how many unrelated trial families used each, and a passage to cite for each row ([ADR 0012](../adr/0012-threshold-table.md)). The table size was chosen on 40 other trials, without a model: five rows per measurement put 0.71 of the real thresholds in front of the drafter, against 0.41 without (0.68 with three rows, 0.74 with eight).
+
+On the 30 comparison trials:
+
+| Stage | Search only | With the table |
+|---|---|---|
+| Thresholds in the real trials | 205 | 205 |
+| In what the drafter was shown | 98 (48%) | 158 (77%) |
+| Written into the draft, small model | 60 | 61 |
+| Written into the draft, large model | 66 | 68 |
+| For comparison: small / large model alone | 62 / 77 | 62 / 77 |
+
+| With the table minus search only (paired, 30 trials) | Small model | Large model |
+|---|---|---|
+| Threshold recall | +0.01 [−0.03, +0.04] | +0.00 [−0.04, +0.05] |
+| Threshold precision | +0.02 [+0.00, +0.04] | +0.01 [−0.02, +0.04] |
+| Criteria per draft | +1.4 | +2.2 |
+
+| What the gate did | Small: search only | Small: table | Large: search only | Large: table |
+|---|---|---|---|---|
+| Passed as supported | 54% | 61% | 80% | 88% |
+| Flagged | 45% | 39% | 20% | 12% |
+| Removed | 0.9% | 0% | 0.1% | 0% |
+
+- **The question was whether better numerical evidence makes a better draft. On this measure it does not.** Sixty more of the real thresholds reached the drafter, and it wrote one or two more of them. The search was a bottleneck; removing it exposed the next one.
+- **The next one is choice, and it may not be removable.** The drafter is now shown the real trial's threshold three times in four, alongside four other thresholds that other trials used, and it picks the real one about four times in ten. It is told to prefer the most used unless the trial description says otherwise, and the description usually does not say. Whether a trial takes patients with an ejection fraction up to 35 or up to 40 is a decision its designers made. It cannot be read off precedent, and the model alone does no better (0.30 and 0.36 overall).
+- **So "reproduces the real trial's thresholds" has a low ceiling for any drafter,** and the workflow should not be judged, or sold, on it. What it can be judged on is whether the reviewer is shown the right options: 77% of the real thresholds are now among the cited options on the page, against 48% before, and none for a model alone.
+- **Smaller real gains:** every threshold in a workflow draft is now one its evidence states (before, 26 of the large model's were not); the gate passes more and flags less, so there is less for the reviewer to check; the small model's precision rose two points.
+- **The workflow still does not beat the same model alone** on threshold recall (small −0.01, large −0.04, both within noise) and is still below it on precision for the large model (−0.05 [−0.09, −0.01]). A small model with the workflow is still below a large model alone (−0.07 recall).
+- Cost per draft is not reported for these runs: most calls came from the cache, so the recorded figures understate a fresh run. The table adds roughly 100 passages of reading per draft.
+
+### The gate on the source error
+
+The gate now flags a threshold that has its source's number and the opposite direction, keeps both versions, and leaves the claim uncertain for a person ([ADR 0011](../adr/0011-direction-mismatches-go-to-a-person.md)). Re-running the search-only comparison under it (run 30) replays the case that prompted the change, because the drafting calls are the cached originals.
+
+| The "110 mmHg or below" source error, large model, 30 drafts | Before | After |
+|---|---|---|
+| Model's corrected version removed, retry copied the error | 12 | 0 |
+| Source's erroneous wording passed as **supported** | 11 | 0 |
+| Corrected version kept, **uncertain**, both versions shown | 0 | 12 |
+
+- The first version of the change rescued only 1 of the 12. In the other 11 the model had also expanded "systolic at 180 mmHg" to "systolic blood pressure at 180 mmHg", which the extractor reads in the draft and not in the source, and that counted as a second, definite error. The rule is now: a number that is written in the cited passage but could not be read there as a threshold is "could not check", not "wrong".
+- The 13 claims with a direction mismatch in this run are listed by `uv run clinscribe mismatches` and are waiting for a reviewer. **No review decisions have been recorded yet**, so nothing can be said about how often the source is the one in error. One case is known, by reading it.
+- What the gate still removed in run 30 were eight claims that definitely differ from what they cite: seven with a number that is in no cited passage (for example "diastolic < 50" where the passages say "< 60"), and one with "at or above 160" where the passage says "above 160".
+
+The deliberate-error test on 1,000 criteria, repeated with the changed gate (run 29):
+
+| Error made on purpose | Cases | Removed | Flagged | Passed unnoticed |
+|---|---|---|---|---|
+| None | 1,000 | 0 | 0 | 1,000 |
+| Number changed | 865 | 857 | 8 | 0 |
+| Comparison reversed | 699 | 0 | 698 | 1 |
+| Inclusion/exclusion swapped | 1,000 | 0 | 1,000 | 0 |
+| Unit changed | 100 | 60 | 38 | 2 |
+| Wrong citation | 1,000 | 97 | 883 | 20 |
+
+Reversed comparisons moved from removed (691 of 692 before) to flagged. Three more changed numbers are flagged where they used to be removed, because the new number happens to be written elsewhere in the passage. Nothing passes unnoticed that did not before; the reviewer sees more lines.
+
+### What this changes
+
+- The claim to make for this project is not "drafts closer to the real protocol than a model alone". Three runs now say it does not, and the last one says why it probably cannot on this measure.
+- The claim the data supports: every line is sourced; the reviewer is shown the precedent options with how many trial families used each; errors of copying are caught; disagreements between draft and source are shown with both versions and the decision is recorded.
+- The next measurement that would matter is a reviewer study: time and errors reviewing a gated draft with the options table, against reviewing a model-alone draft. That belongs with the review screen.

@@ -12,14 +12,15 @@ ClinScribe drafts the eligibility-criteria section of a clinical trial protocol 
 |---|---|
 | Trials stored | 1,324 of 1,324 reported by the registry |
 | Criteria ("passages") | 24,056 |
-| Numeric facts extracted | 5,189 |
+| Numeric facts extracted | 5,176 |
 | Hybrid search with reranker, exact recall in the top 10 | 0.42 (0.37 without; ceiling 0.91) |
-| Deliberate errors caught by the gate's code checks | number 99%, direction 99.9%, no false alarms on 1,000 untouched criteria |
+| Deliberate errors caught by the gate's code checks | changed number 100% (99% removed, 1% flagged), reversed comparison 99.9% flagged, no false alarms on 1,000 untouched criteria |
 | Criteria traceable to a source: workflow / model alone | 100% / 0% |
-| Real trial's thresholds reproduced: workflow / model alone | 0.32 / 0.36 (large model, 30 trials) |
-| Tests | 275 |
+| Real trial's thresholds reproduced: workflow / model alone | 0.33 / 0.36 (large model, 30 trials) |
+| Real trial's thresholds among the cited options shown to the reviewer | 77% (model alone: none are cited) |
+| Tests | 286 |
 
-**What the comparison showed.** On 30 held-out trials the workflow did not reproduce more of the real trial's thresholds than the same model alone, and the model alone almost never used a threshold that no trial uses. What the workflow adds is that every line points to a source and is sorted for the reviewer. The reason for the flat score was traced: only half of the thresholds reach the drafter, although 93% are in the corpus. The gate was also found to enforce a typing error in a source trial. All of it, with the next steps, is in the evaluation report.
+**What the comparison showed.** On 30 held-out trials the workflow did not reproduce more of the real trial's thresholds than the same model alone, and the model alone almost never used a threshold that no trial uses. The cause was traced to the search, which showed the drafter only half the thresholds; a table of the thresholds in use raised that to 77% and the drafts still did not get closer, because which threshold a trial uses is a design decision that precedent does not settle. What the workflow adds is that every line points to a source, the reviewer sees the precedent options with how many trial families used each, and a disagreement between draft and source is shown with both versions and decided by a person, on the record. The gate was found enforcing a typing error in a source trial; it no longer does. All of it is in the evaluation report.
 
 The recall figures use automatic labels on numeric criteria only. Details, comparisons and limits are in the [evaluation report](docs/reports/evaluation.md).
 

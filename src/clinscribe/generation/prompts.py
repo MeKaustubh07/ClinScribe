@@ -6,6 +6,7 @@ exact wording that produced it.
 from clinscribe.core.hashing import content_hash
 from clinscribe.generation.checklist import FacetPlan
 from clinscribe.generation.schemas import Evidence, Synopsis
+from clinscribe.generation.thresholds import ThresholdRow
 
 SYSTEM = """\
 You draft eligibility criteria for a clinical trial protocol. You work from precedent: \
@@ -50,7 +51,25 @@ Topic: {title}
 {passages}
 </passages>
 
-Write the criteria on the topic "{title}" for this trial.{feedback}"""
+{thresholds}Write the criteria on the topic "{title}" for this trial.{feedback}"""
+
+# Added only for a topic that carries a number, and only when the table is in use, so
+# every other prompt is byte for byte what it was (and is answered from the cache).
+THRESHOLDS_TEMPLATE = """\
+<thresholds>
+{rows}
+</thresholds>
+The table above lists the numeric thresholds that earlier trials set on this topic, and \
+how many unrelated groups of trials used each. The passages it names are in <passages>. \
+For a numeric criterion, choose the row that fits this trial's description; if the \
+description does not decide, choose the row most groups used. Write the threshold as \
+the passage named in that row writes it, and cite that passage. The table is a guide to \
+the passages, not a source: never cite it, and never take a number from it that the \
+passage you cite does not state.
+
+"""
+
+THRESHOLD_ROW_TEMPLATE = "{kind} | {shown} | used by {families} groups of trials | [{passage_id}]"
 
 FEEDBACK_TEMPLATE = """
 
@@ -63,7 +82,8 @@ PASSAGE_TEMPLATE = "[{passage_id}] ({kind}; used by {support_count} {trials}) {t
 
 PROMPT_HASH = content_hash(
     {"system": SYSTEM, "user": USER_TEMPLATE, "passage": PASSAGE_TEMPLATE,
-     "feedback": FEEDBACK_TEMPLATE}
+     "feedback": FEEDBACK_TEMPLATE, "thresholds": THRESHOLDS_TEMPLATE,
+     "threshold_row": THRESHOLD_ROW_TEMPLATE}
 )  # fmt: skip
 
 
@@ -71,13 +91,17 @@ def _one_line(text: str) -> str:
     """Passage text is data. Collapsing whitespace and removing angle brackets around
     our own tag names keeps a passage from closing the block it sits in."""
     cleaned = " ".join(text.split())
-    for tag in ("passages", "trial"):
+    for tag in ("passages", "trial", "thresholds"):
         cleaned = cleaned.replace(f"<{tag}>", f"({tag})").replace(f"</{tag}>", f"(/{tag})")
     return cleaned
 
 
 def user_prompt(
-    synopsis: Synopsis, plan: FacetPlan, evidence: list[Evidence], problems: list[str] | None = None
+    synopsis: Synopsis,
+    plan: FacetPlan,
+    evidence: list[Evidence],
+    problems: list[str] | None = None,
+    thresholds: list[ThresholdRow] | None = None,
 ) -> str:
     passages = "\n".join(
         PASSAGE_TEMPLATE.format(
@@ -91,6 +115,16 @@ def user_prompt(
         intervention=_one_line(synopsis.intervention), population=_one_line(synopsis.population),
         primary_endpoint=_one_line(synopsis.primary_endpoint),
         title=plan.title, passages=passages,
+        thresholds=THRESHOLDS_TEMPLATE.format(
+            rows="\n".join(
+                THRESHOLD_ROW_TEMPLATE.format(
+                    kind=row.kind, shown=row.shown, families=row.families,
+                    passage_id=row.passage.passage_id,
+                )
+                for row in thresholds
+            )
+        )
+        if thresholds else "",
         feedback=FEEDBACK_TEMPLATE.format(problems="\n".join(f"- {_one_line(p)}" for p in problems))
         if problems else "",
     )  # fmt: skip

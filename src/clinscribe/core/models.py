@@ -239,3 +239,26 @@ class DraftClaim(Base):
     adaptation_note: Mapped[str | None] = mapped_column(Text)
     verdict: Mapped[str | None] = mapped_column(String(16))
     checks: Mapped[dict | None] = mapped_column(JSONB)
+
+
+class ClaimReview(Base):
+    """What a person decided about one claim, and why. Append-only: a change of mind is
+    a new row. The claim's own row and its gate verdict are never altered by a review,
+    and the source passage is copied here as it read when the decision was made, so a
+    later look can tell a source error from a drafting error."""
+
+    __tablename__ = "claim_review"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    draft_claim_id: Mapped[int] = mapped_column(
+        ForeignKey("draft_claim.id", ondelete="RESTRICT"), index=True
+    )
+    decision: Mapped[str] = mapped_column(String(24))  # see review.decisions.DECISIONS
+    cause: Mapped[str] = mapped_column(String(24))  # see review.decisions.CAUSES
+    generated_text: Mapped[str] = mapped_column(Text)  # the claim as the drafter wrote it
+    source_passage_id: Mapped[str | None] = mapped_column(String(32))
+    source_text: Mapped[str | None] = mapped_column(Text)  # the passage, word for word
+    final_text: Mapped[str | None] = mapped_column(Text)  # what goes in the document, if anything
+    reviewer: Mapped[str] = mapped_column(String(120))
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -2,6 +2,9 @@
 
     supported     every check passed, and the second model agrees the citation says so
     uncertain     nothing is proven wrong, but something needs a person
+                  (including a threshold whose direction is the opposite of its
+                  source's: it stays uncertain until a person has decided, and no
+                  check can lift it to supported)
     unsupported   code found a definite error; removed from the draft, kept on record
 
 Only code can remove a claim. The second model can withhold "supported" and say why,

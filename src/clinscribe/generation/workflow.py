@@ -45,6 +45,7 @@ from clinscribe.generation.schemas import (
     RejectedClaim,
     Synopsis,
 )
+from clinscribe.generation.thresholds import ThresholdRow, ThresholdTable
 from clinscribe.retrieval.embedder import Embedder
 from clinscribe.retrieval.hybrid import HybridRetriever
 from clinscribe.retrieval.types import RetrievalFilters
@@ -81,6 +82,7 @@ class State(TypedDict, total=False):
     synopsis: Synopsis
     plan: list[FacetPlan]
     evidence: dict[str, list[Evidence]]
+    thresholds: dict[str, list[ThresholdRow]]  # topic -> thresholds in use, for the prompt
     drafted: dict[str, list[DraftedCriterion]]
     candidates: list[Claim]  # passed the screen; verdicts are added by verify
     problems: dict[str, list[str]]  # topic -> what the gate objected to (drives repair)
@@ -102,6 +104,8 @@ class DraftingWorkflow:
     verifier: Verifier | None = None  # None = draft only, claims carry no verdict
     embedder: Embedder | None = None  # for spotting criteria that repeat each other
     checklist: tuple[FacetPlan, ...] = CHECKLIST
+    # None = passages from the search only; set = numeric topics also get the table
+    threshold_table: ThresholdTable | None = None
 
     def __post_init__(self) -> None:
         self._budget = Budget()
@@ -151,6 +155,7 @@ class DraftingWorkflow:
             },
             "duplicate_embedding_model": self.embedder.model if self.embedder else None,
             "checklist": content_hash([asdict(plan) for plan in self.checklist]),
+            "threshold_table": self.threshold_table.describe() if self.threshold_table else None,
             "retrieval": {
                 **self.retrieval_config,
                 "candidates_per_leg": self.retriever.candidates,
@@ -186,6 +191,7 @@ class DraftingWorkflow:
 
     def _retrieve(self, state: State) -> State:
         evidence: dict[str, list[Evidence]] = {}
+        thresholds: dict[str, list[ThresholdRow]] = {}
         refusals: list[str] = []
         for plan in state["plan"]:
             # The search is for the topic alone. The trial narrows it through the filters
@@ -207,7 +213,19 @@ class DraftingWorkflow:
                 )
                 for p in found
             ]  # fmt: skip
-        return {"evidence": evidence, "refusals": refusals}
+            if self.threshold_table is not None:
+                # The thresholds in use for this topic, straight from the stored facts.
+                # Each row's passage joins the evidence, so it can be cited and checked
+                # like any other.
+                rows = self.threshold_table.rows(plan.facet, state["filters"])
+                if rows:
+                    thresholds[plan.facet] = rows
+                    shown = {e.passage_id for e in evidence[plan.facet]}
+                    for row in rows:
+                        if row.passage.passage_id not in shown:
+                            shown.add(row.passage.passage_id)
+                            evidence[plan.facet].append(row.passage)
+        return {"evidence": evidence, "refusals": refusals, "thresholds": thresholds}
 
     def _draft_topics(
         self, state: State, plans: list[FacetPlan], problems: dict[str, list[str]] | None = None
@@ -219,7 +237,11 @@ class DraftingWorkflow:
             try:
                 self._budget.check()
                 prompt = user_prompt(
-                    synopsis, plan, evidence[plan.facet], (problems or {}).get(plan.facet)
+                    synopsis,
+                    plan,
+                    evidence[plan.facet],
+                    (problems or {}).get(plan.facet),
+                    state.get("thresholds", {}).get(plan.facet),
                 )
                 result = self.provider.generate(SYSTEM, prompt, FacetDraft, self.model)
             except BudgetExceeded as error:
@@ -333,6 +355,7 @@ class DraftingWorkflow:
                 update={
                     "verdict": result.verdict, "reasons": result.reasons,
                     "entailment": result.entailment,
+                    "mismatches": [dict(m) for c in result.checks for m in c.mismatches],
                     "checks": [
                         {"name": c.name, "status": c.status, "detail": c.detail}
                         for c in result.checks
@@ -479,7 +502,8 @@ def _save(
                     cited_passage_ids=claim.cited_passage_ids, adapted=claim.adapted,
                     adaptation_note=claim.adaptation_note, verdict=claim.verdict,
                     checks={"checks": claim.checks, "entailment": claim.entailment,
-                            "reasons": claim.reasons} if claim.verdict else None,
+                            "reasons": claim.reasons, "mismatches": claim.mismatches}
+                    if claim.verdict else None,
                 )
             )  # fmt: skip
         return draft.id

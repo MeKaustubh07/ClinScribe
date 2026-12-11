@@ -34,6 +34,7 @@ from clinscribe.evaluation.synopsis import synopsis_from_record
 from clinscribe.evaluation.thresholds import score_thresholds
 from clinscribe.generation import baseline
 from clinscribe.generation.schemas import DraftResult
+from clinscribe.generation.thresholds import ThresholdTable
 from clinscribe.generation.workflow import DraftingWorkflow, _save
 from clinscribe.retrieval.embedder import Embedder
 from clinscribe.retrieval.hybrid import HybridRetriever
@@ -104,6 +105,7 @@ def run_comparison(
     seed: str = "threeway-v1",
     max_cost_usd: float = 15.0,
     retrieval_config: dict[str, Any] | None = None,
+    threshold_table: ThresholdTable | None = None,
     log: Any = print,
 ) -> dict[str, Any]:
     started = datetime.now(UTC)
@@ -144,11 +146,12 @@ def run_comparison(
             flows = {
                 "retrieval": DraftingWorkflow(
                     memo, provider, model, embedder=embedder,  # type: ignore[arg-type]
-                    retrieval_config=retrieval_config or {},
+                    retrieval_config=retrieval_config or {}, threshold_table=threshold_table,
                 ),
                 "gated": DraftingWorkflow(
                     memo, provider, model, embedder=embedder,  # type: ignore[arg-type]
                     verifier=Verifier(provider, checker), retrieval_config=retrieval_config or {},
+                    threshold_table=threshold_table,
                 ),
             }  # fmt: skip
             for setup in SETUPS:
@@ -199,6 +202,7 @@ def run_comparison(
     config = {
         "task": "draft_compare", "seed": seed, "n": n, "setups": list(SETUPS),
         "models": [m.name for m in models], "checker": checker.model_id, "configs": configs,
+        "threshold_table": threshold_table.describe() if threshold_table else None,
     }  # fmt: skip
     run_id = record_run(
         session_factory, kind="draft_compare", config=config,

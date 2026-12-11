@@ -47,8 +47,13 @@ def cite(text: str, kind: str = "inclusion") -> list[Cited]:
         ("eGFR < 45 mL/min/1.73m2", "eGFR < 30 mL/min/1.73m2", "fail"),
         # a changed comparison
         ("LVEF < 40%", "LVEF <= 40%", "fail"),
-        ("LVEF >= 40%", "LVEF <= 40%", "fail"),
-        ("Hemoglobin > 9 g/dL", "Hemoglobin < 9 g/dL", "fail"),
+        # same number, opposite direction: one of the two is wrong, a person decides
+        ("LVEF >= 40%", "LVEF <= 40%", "flag"),
+        ("Hemoglobin > 9 g/dL", "Hemoglobin < 9 g/dL", "flag"),
+        # opposite direction and a different number is simply a different threshold
+        ("LVEF >= 50%", "LVEF <= 40%", "fail"),
+        # an opposite direction next to a definite error does not rescue the claim
+        ("LVEF >= 40% and age >= 21 years", "LVEF <= 40% and age >= 18 years", "fail"),
         # one of two thresholds changed
         ("SBP >= 180 mmHg or DBP >= 100 mmHg", "SBP >= 180 mmHg or DBP >= 110 mmHg", "fail"),
         # the claim states a threshold; the citation has none this code can read
@@ -125,6 +130,74 @@ def test_citation_and_polarity():
     assert check_polarity("inclusion", mixed).status == "pass"  # one matching citation is enough
 
 
+SOURCE_WITH_AN_ERROR = (
+    "Uncontrolled hypertension (defined as systolic at 180 mmHg or above and/or "
+    "diastolic blood pressure at 110 mmHg or below)"
+)
+
+
+@pytest.mark.req("R-031")
+def test_an_opposite_direction_is_recorded_with_both_versions_and_the_source_words():
+    # found in real drafts: the registry text says "or below" where it means "or above";
+    # the drafter corrected it. Code cannot know who is right, so it keeps both.
+    result = check_facts(
+        "Uncontrolled hypertension (diastolic blood pressure at 110 mmHg or above)",
+        [Cited("NCT9:exc:10", "exclusion", SOURCE_WITH_AN_ERROR)],
+    )
+    assert result.status == "flag"
+    assert result.mismatches == (
+        {
+            "variable": "dbp", "generated": "dbp >= 110", "source": "dbp <= 110",
+            "source_passage_id": "NCT9:exc:10", "source_text": SOURCE_WITH_AN_ERROR,
+            "reason": "same measurement and number, opposite direction",
+        },
+    )  # fmt: skip
+    assert "draft says dbp >= 110, source [NCT9:exc:10] says dbp <= 110" in result.detail
+    # the draft that copies the source has nothing to flag
+    assert (
+        check_facts(SOURCE_WITH_AN_ERROR, [Cited("x", "exclusion", SOURCE_WITH_AN_ERROR)]).status
+        == "pass"
+    )
+
+
+@pytest.mark.req("R-031")
+def test_the_real_case_a_corrected_source_error_reaches_a_person():
+    # what the large model actually wrote: it also spelt out "systolic blood pressure",
+    # which this code reads in the draft and cannot read in the source
+    claim = (
+        "Uncontrolled hypotension (defined as symptomatic systolic blood pressure < 90 mmHg) or "
+        "hypertension (defined as systolic blood pressure at 180 mmHg or above and/or diastolic "
+        "blood pressure at 110 mmHg or above)"
+    )
+    source = (
+        "Uncontrolled hypotension (defined as symptomatic systolic blood pressure < 90 mmHg) - or "
+        + (SOURCE_WITH_AN_ERROR.removeprefix("Uncontrolled "))
+    )
+    result = check_facts(claim, [Cited("NCT9:exc:14", "exclusion", source)])
+    assert result.status == "flag"
+    assert [(m["generated"], m["source"]) for m in result.mismatches] == [
+        ("dbp >= 110", "dbp <= 110")
+    ]
+    assert "sbp >= 180" in result.detail  # said to be unread, not said to be wrong
+    # a number that is nowhere in the source is still a definite error
+    assert (
+        check_facts(claim.replace("180", "170"), [Cited("x", "exclusion", source)]).status == "fail"
+    )
+
+
+@pytest.mark.req("R-031")
+def test_an_opposite_direction_stays_uncertain_whatever_the_second_model_says():
+    available = {"NCT9:exc:10": Cited("NCT9:exc:10", "exclusion", SOURCE_WITH_AN_ERROR)}
+    for label in ("entails", "contradicts"):
+        verifier, _ = _verifier(label)
+        result = verifier.verify(
+            kind="exclusion", cited_ids=["NCT9:exc:10"], adapted=False, available=available,
+            text="Uncontrolled hypertension (diastolic blood pressure at 110 mmHg or above)",
+        )  # fmt: skip
+        assert result.verdict == "uncertain"
+        assert any("a person must decide which is right" in reason for reason in result.reasons)
+
+
 def _checks(**status):
     base = {"citation": "pass", "polarity": "pass", "facts": "pass", "numbers_present": "pass"}
     return [CheckResult(name, s) for name, s in {**base, **status}.items()]
@@ -151,6 +224,10 @@ def _checks(**status):
         (_checks(polarity="flag"), "entails", False, "uncertain"),
         (_checks(numbers_present="flag"), "entails", False, "uncertain"),
         (_checks(facts="not_checked"), "entails", False, "uncertain"),
+        # opposite direction to the source: never removed by code, never passed by a model
+        (_checks(facts="flag"), "entails", False, "uncertain"),
+        (_checks(facts="flag"), "contradicts", False, "uncertain"),
+        (_checks(facts="flag"), None, False, "uncertain"),
         # a declared change is a decision for a person, never deleted, never waved through
         (_checks(), "entails", True, "uncertain"),
         (_checks(facts="fail"), "contradicts", True, "uncertain"),
@@ -232,7 +309,7 @@ def test_perturbations_change_exactly_one_thing():
     [
         ("untouched", "inclusion", "LVEF <= 40% at screening", "passed"),
         ("number", "inclusion", "LVEF <= 50% at screening", "rejected"),
-        ("operator", "inclusion", "LVEF >= 40% at screening", "rejected"),
+        ("operator", "inclusion", "LVEF >= 40% at screening", "flagged"),
         ("polarity", "exclusion", "LVEF <= 40% at screening", "flagged"),
     ],
 )

@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from clinscribe.evaluation.synopsis import synopsis_from_record
 from clinscribe.evaluation.thresholds import Tagged, _same, tagged_bounds
 from clinscribe.generation.checklist import CHECKLIST
+from clinscribe.generation.thresholds import FACET_VARIABLES, ThresholdTable
 from clinscribe.generation.workflow import WorkflowConfig
 from clinscribe.retrieval.hybrid import HybridRetriever
 from clinscribe.retrieval.types import RetrievalFilters
@@ -91,6 +92,7 @@ def evidence_coverage(
     seed: str,
     ks: tuple[int, ...] = (8, 16),
     contexts: tuple[str, ...] = ("none", "indication"),
+    table_sizes: tuple[int, ...] = (),
     skip_run: int | None = None,
     log: Any = print,
 ) -> dict[str, Any]:
@@ -149,6 +151,19 @@ def evidence_coverage(
                 hit = sum(any(_same(w, b) for b in evidence) for w in wanted)
                 rows[f"{context}/k{k}"].append((hit, len(wanted), len(shown)))
                 line.append(f"{context}/k{k} {hit}/{len(wanted)}")
+                for size in table_sizes if context == "none" else ():
+                    # the same passages plus the threshold table's, as the drafter gets them
+                    table = ThresholdTable(session_factory, per_group=size)
+                    extra_passages = {
+                        row.passage.passage_id: (row.passage.kind, row.passage.text)
+                        for facet in FACET_VARIABLES
+                        for row in table.rows(facet, filters)
+                    }
+                    both = tagged_bounds([*shown, *extra_passages.values()])
+                    hit = sum(any(_same(w, b) for b in both) for w in wanted)
+                    key = f"{context}/k{k}+table{size}"
+                    rows[key].append((hit, len(wanted), len(shown) + len(extra_passages)))
+                    line.append(f"{key} {hit}/{len(wanted)}")
         log(f"[{index}/{len(targets)}] {target.nct_id}: " + ", ".join(line))
     out: dict[str, Any] = {"seed": seed, "trials": len(next(iter(rows.values()), []))}
     for key, values in rows.items():
@@ -190,6 +205,12 @@ def diagnose(
             for row in session.execute(text("SELECT nct_id, family_id, phases FROM trial"))
         }
         everything = corpus_bounds(session)
+        # if the comparison gave the drafter the threshold table, so does this
+        setting = session.execute(
+            text("SELECT c.config -> 'threshold_table' FROM eval_run r "
+                 "JOIN run_config c USING (config_hash) WHERE r.id = :r"), {"r": run_id},
+        ).scalar_one_or_none()  # fmt: skip
+    table = ThresholdTable(session_factory, **setting) if setting else None
 
     funnel: Counter[str] = Counter()
     origin: dict[str, Counter[str]] = defaultdict(Counter)
@@ -227,7 +248,14 @@ def diagnose(
             b for n, bounds in others.items() if phase in trials[n].phases for b in bounds
         ]
 
-        evidence = tagged_bounds(_shown(retriever, filters, config, config.evidence_k))
+        shown = _shown(retriever, filters, config, config.evidence_k)
+        if table is not None:
+            shown += [
+                (row.passage.kind, row.passage.text)
+                for facet in FACET_VARIABLES
+                for row in table.rows(facet, filters)
+            ]
+        evidence = tagged_bounds(shown)
 
         # 1. The funnel, for the thresholds of the real trial.
         row: dict[str, Any] = {"reference": len(wanted)}

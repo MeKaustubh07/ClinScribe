@@ -129,6 +129,12 @@ def _window_after(text: str, end: int) -> str:
     return window[: min(cuts)]
 
 
+def _gap(text: str, position: int) -> int:
+    """Length of the spaces and opening bracket between a name and its abbreviation."""
+    match = re.compile(r"\s*[(\[]?\s*").match(text, position)
+    return match.end() - position if match else 0
+
+
 def extract_facts(text: str) -> list[Fact]:
     facts: list[Fact] = []
     for spec, regex in _VARIABLE_REGEX:
@@ -137,6 +143,12 @@ def extract_facts(text: str) -> list[Fact]:
                 continue
             window = _window_after(text, mention.end())
             found = _facts_in_window(spec.name, window)
+            if not found and regex.match(text, mention.end() + _gap(text, mention.end())):
+                # "N-terminal pro-BNP (NT-proBNP) > 300": the same measurement is named
+                # again straight away, and that second mention carries the value. Looking
+                # backwards from the first would take the number of whatever came before
+                # ("BNP >= 300 pg/mL or N-terminal pro-BNP (NT-proBNP) > 300").
+                continue
             if not found:
                 # the value may come first: ">= 18 years of age", "<= 40% LVEF"
                 before = text[max(0, mention.start() - 40) : mention.start()]

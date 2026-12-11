@@ -1,6 +1,6 @@
 # ADR 0010: How the verification gate decides
 
-**Status:** accepted (week 4). The code checks are measured. The model check has run on one real draft; its agreement with human labels is still to be measured.
+**Status:** accepted (week 4); amended by [ADR 0011](0011-direction-mismatches-go-to-a-person.md): a threshold with the source's number and the opposite direction is flagged for a person, not removed. The code checks are measured. The model check has run on one real draft; its agreement with human labels is still to be measured.
 
 ## Context
 The first real draft (week 3) showed what a drafting model gets wrong even when told not to: it filed an exclusion passage as an inclusion, repeated itself in different words, and changed thresholds it marked as "adapted". Every criterion cited a real passage, so citation checking alone caught none of this.

@@ -302,3 +302,103 @@ def test_a_reworded_repeat_is_dropped(retriever):
         "LVEF <= 40% at screening by echo", "NYHA class II-IV",
     ]  # fmt: skip
     assert result.rejected[0].reason == "says the same as an earlier criterion in other words"
+
+
+@pytest.mark.req("R-031")
+def test_an_opposite_direction_is_kept_flagged_and_a_person_rules_on_it(retriever, session_factory):
+    from sqlalchemy import text as sql
+    from sqlalchemy.exc import DBAPIError
+
+    from clinscribe.review.decisions import open_mismatches, record_review, review_summary
+
+    # the fixture's passage says "LVEF <= 40%"; the drafter turns it round
+    drafter = FakeProvider(lambda *_: {"criteria": [_criterion("LVEF >= 40%")]})
+    result = gated(retriever, drafter, _judge("entails")).run(SYNOPSIS, save_to=session_factory)
+
+    # not removed, not repaired into a copy, and not supported although the model agreed
+    assert len(drafter.calls) == len({user for _, user in drafter.calls})  # no second attempt
+    flagged = [c for c in result.claims if c.mismatches]
+    assert flagged and all(c.verdict == "uncertain" for c in flagged)
+    assert not result.unsupported
+    one = flagged[0].mismatches[0]
+    assert (one["generated"], one["source"]) == ("lvef >= 40", "lvef <= 40")
+    assert "LVEF <= 40%" in one["source_text"]
+    assert "draft says: lvef >= 40" in result.markdown()
+    assert "source says: lvef <= 40" in result.markdown()
+
+    waiting = [m for m in open_mismatches(session_factory) if m["draft_id"] == result.draft_id]
+    assert len(waiting) == len(flagged)
+    claim_id = waiting[0]["claim_id"]
+
+    with pytest.raises(ValueError, match="named reviewer"):
+        record_review(session_factory, claim_id, decision="accept_source", cause="model_error",
+                      reviewer=" ")  # fmt: skip
+    with pytest.raises(ValueError, match="cause must be"):
+        record_review(session_factory, claim_id, decision="accept_source", cause="typo",
+                      reviewer="R. Reviewer")  # fmt: skip
+    first = record_review(session_factory, claim_id, decision="accept_source",
+                          cause="model_error", reviewer="R. Reviewer")  # fmt: skip
+    # a change of mind is a second row, not an edit of the first
+    second = record_review(session_factory, claim_id, decision="accept_generated",
+                           cause="source_error", reviewer="R. Reviewer", note="source typo")  # fmt: skip
+    assert second > first
+    assert claim_id not in {m["claim_id"] for m in open_mismatches(session_factory)}
+    assert review_summary(session_factory).get("source_error") == 1
+
+    with session_factory() as session:
+        rows = session.execute(
+            sql("SELECT decision, cause, generated_text, source_text, final_text "
+                "FROM claim_review WHERE draft_claim_id = :c ORDER BY id"), {"c": claim_id},
+        ).all()  # fmt: skip
+        # the gate's verdict is untouched by the review
+        verdict = session.execute(
+            sql("SELECT verdict FROM draft_claim WHERE id = :c"), {"c": claim_id}
+        ).scalar_one()
+    assert verdict == "uncertain"
+    assert [(r.decision, r.cause) for r in rows] == [
+        ("accept_source", "model_error"), ("accept_generated", "source_error"),
+    ]  # fmt: skip
+    assert rows[0].final_text == rows[0].source_text and "LVEF <= 40%" in rows[0].source_text
+    assert rows[1].final_text == rows[1].generated_text == "LVEF >= 40%"
+
+    # the database itself refuses to change or delete a decision
+    for statement in ("UPDATE claim_review SET cause = 'neither'", "DELETE FROM claim_review"):
+        with pytest.raises(DBAPIError, match="append-only"), session_factory.begin() as session:
+            session.execute(sql(statement))
+
+
+@pytest.mark.req("R-023")
+def test_numeric_topics_get_the_thresholds_in_use_and_only_those_topics(retriever, session_factory):
+    from clinscribe.generation.thresholds import ThresholdTable
+    from clinscribe.retrieval.types import RetrievalFilters
+
+    table = ThresholdTable(session_factory, min_families=1)
+    rows = table.rows("lvef", RetrievalFilters())
+    assert {(r.kind, r.shown, r.families) for r in rows} == {
+        ("inclusion", "lvef <= 40 %", 1), ("inclusion", "lvef <= 35 %", 1),
+        ("inclusion", "lvef < 45 %", 1),
+    }  # fmt: skip
+    # the same leakage guard as the search: a hidden trial's threshold is not in the table
+    hidden = table.rows("lvef", RetrievalFilters(exclude_nct_ids=frozenset({"NCT00000001"})))
+    assert "lvef <= 40 %" not in {r.shown for r in hidden}
+    # a threshold one family uses is not precedent under the default setting
+    assert ThresholdTable(session_factory).rows("lvef", RetrievalFilters()) == []
+    assert table.rows("pregnancy_contraception", RetrievalFilters()) == []  # no number
+
+    provider = copying_provider()
+    flow = DraftingWorkflow(
+        retriever, provider, MODEL, WorkflowConfig(), checklist=CHECKLIST, threshold_table=table
+    )
+    result = flow.run(SYNOPSIS, save_to=session_factory)
+    prompts = {("Ejection fraction" in user): user for _, user in provider.calls}
+    assert "<thresholds>" in prompts[True] and "<thresholds>" not in prompts[False]
+    for row in rows:
+        line = f"inclusion | {row.shown} | used by 1 groups of trials | [{row.passage.passage_id}]"
+        assert line in prompts[True]
+        # every passage the table names is shown to the model and can be cited and checked
+        assert row.passage.passage_id in {e.passage_id for e in result.evidence["lvef"]}
+    assert flow.run_config()["threshold_table"] == {"per_group": 5, "min_families": 1}
+    # without the table the prompt is exactly what it was
+    plain = copying_provider()
+    workflow(retriever, plain).run(SYNOPSIS)
+    assert all("<thresholds>" not in user for _, user in plain.calls)

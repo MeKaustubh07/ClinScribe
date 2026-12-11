@@ -5,6 +5,9 @@ Each check returns a `CheckResult` with one of five statuses:
     pass            checked, and fine
     fail            checked, and definitely wrong
     flag            something a person should look at; not proof of an error
+                    (this includes a threshold with the same number as the source and
+                    the opposite direction: one of the two is wrong, and code cannot
+                    know which, so both are shown to a person)
     not_checked     the claim has numbers this code could not understand
     not_applicable  nothing for this check to look at
 
@@ -28,6 +31,9 @@ class CheckResult:
     name: str
     status: Status
     detail: str = ""
+    # Direction mismatches, one per threshold: what the draft says, what the source
+    # says, which passage, and that passage's words as they stood when checked.
+    mismatches: tuple[dict[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -103,7 +109,8 @@ def _show(bound: Bound) -> str:
 def check_facts(claim_text: str, cited: list[Cited]) -> CheckResult:
     """Compare every threshold the claim states with the thresholds in what it cites."""
     claim_bounds = [b for fact in extract_facts(claim_text) for b in _bounds(fact)]
-    cited_bounds = [b for p in cited for fact in extract_facts(p.text) for b in _bounds(fact)]
+    sourced = [(b, p) for p in cited for fact in extract_facts(p.text) for b in _bounds(fact)]
+    cited_bounds = [b for b, _ in sourced]
 
     # A threshold the citation states, whose number the claim repeats, but which the
     # claim does not carry as a readable threshold: usually the claim changed the unit
@@ -134,6 +141,7 @@ def check_facts(claim_text: str, cited: list[Cited]) -> CheckResult:
 
     problems: list[str] = []
     unknown: list[str] = []
+    mismatches: list[dict[str, str]] = []
     for bound in claim_bounds:
         variable, side, value, inclusive = bound
         same_variable = [c for c in cited_bounds if c[0] == variable]
@@ -141,12 +149,54 @@ def check_facts(claim_text: str, cited: list[Cited]) -> CheckResult:
             # The extractor prefers silence to a guess, so the passage may well state
             # this and simply not have been understood. That is "could not check".
             unknown.append(_show(bound))
-        elif not any(c[1] == side and c[3] == inclusive and _close(c[2], value)
-                     for c in same_variable):  # fmt: skip
-            found = ", ".join(sorted({_show(c) for c in same_variable}))
-            problems.append(f"claim says {_show(bound)}; cited passages say {found}")
+            continue
+        if any(c[1] == side and c[3] == inclusive and _close(c[2], value) for c in same_variable):
+            continue
+        # Same measurement, same number, opposite direction. The draft does not say
+        # what the source says, but which of them is wrong is not something code can
+        # know: a model flips comparisons, and registry text has typing errors too.
+        opposite = [
+            (c, passage)
+            for c, passage in sourced
+            if c[0] == variable and c[1] != side and _close(c[2], value)
+        ]
+        if opposite:
+            for c, passage in opposite:
+                item = {
+                    "variable": variable,
+                    "generated": _show(bound),
+                    "source": _show(c),
+                    "source_passage_id": passage.passage_id,
+                    "source_text": passage.text,
+                    "reason": "same measurement and number, opposite direction",
+                }
+                if item not in mismatches:
+                    mismatches.append(item)
+            continue
+        # The claim's number is written in a cited passage, but no threshold with that
+        # number was read from it: "systolic at 180 mmHg or above" names no measurement
+        # this code recognises, while the draft's "systolic blood pressure at 180 mmHg or
+        # above" does. The source may well say exactly this. Not being able to read the
+        # source is not proof the draft is wrong, so it goes to a person.
+        if any(_close(value, n) for p in cited for n in _numbers(p.text)) and not any(
+            _close(c[2], value) for c in cited_bounds
+        ):
+            unknown.append(_show(bound))
+            continue
+        found = ", ".join(sorted({_show(c) for c in same_variable}))
+        problems.append(f"claim says {_show(bound)}; cited passages say {found}")
+    direction = "; ".join(
+        f"draft says {m['generated']}, source [{m['source_passage_id']}] says {m['source']}: "
+        "same number, opposite direction; a person must decide which is right"
+        for m in mismatches
+    )
     if problems:
-        return CheckResult("facts", "fail", "; ".join(problems))
+        detail = "; ".join([*problems, direction] if direction else problems)
+        return CheckResult("facts", "fail", detail, tuple(mismatches))
+    if mismatches:
+        if unknown:
+            direction += f"; no comparable threshold found in the citations for: {unknown}"
+        return CheckResult("facts", "flag", direction, tuple(mismatches))
     if unknown:
         return CheckResult(
             "facts", "not_checked", f"no comparable threshold found in the citations for: {unknown}"

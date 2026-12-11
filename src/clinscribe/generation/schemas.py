@@ -63,6 +63,8 @@ class Claim(BaseModel):
     reasons: list[str] = []  # why it is not simply "supported"
     checks: list[dict[str, str]] = []
     entailment: str | None = None
+    # thresholds whose direction is the opposite of the source's; both versions kept
+    mismatches: list[dict[str, str]] = []
 
 
 class RejectedClaim(BaseModel):
@@ -111,6 +113,13 @@ class DraftResult(BaseModel):
                 source = f" [{cites}]" if cites else ""  # the model-alone setup cites nothing
                 lines.append(f"{claim.number}. {claim.text}{mark}{source}")
                 lines += [f"    - check: {reason}" for reason in claim.reasons]
+                for m in claim.mismatches:
+                    lines += [
+                        f"    - draft says: {m['generated']}",
+                        f"    - source says: {m['source']} [{m['source_passage_id']}] "
+                        f'"{" ".join(m["source_text"].split())}"',
+                        "    - not decided: needs a reviewer (source error or drafting error?)",
+                    ]
             lines.append("")
         if self.refusals:
             lines += ["### Not drafted", ""] + [f"- {r}" for r in self.refusals] + [""]
