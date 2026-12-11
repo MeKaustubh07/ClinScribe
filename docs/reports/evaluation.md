@@ -392,3 +392,77 @@ On the 33 altered pairs the revised prompt labelled all 33 as constructed.
 
 One engineering note: the small model sometimes returned a list field as a single string, which failed validation and lost the judgement. The field is now plain text.
 
+
+## Week 5 — Three-way comparison: model alone, with retrieval, with the gate
+
+The question this project has to answer plainly: what does the workflow add over asking the same model directly? Three setups were run on the same 30 test trials, with two models each, using `uv run clinscribe eval-drafts --n 30` (run 20 in the run registry, seed `threeway-v1`, total spend $10.06).
+
+- **Model alone:** the model gets the trial description and writes the criteria. No precedent trials, no citations.
+- **With retrieval:** the full drafting workflow (topic checklist, search of precedent trials, every criterion cited to a passage), without the gate.
+- **With the gate:** the same draft, then the verification gate.
+
+Each draft is scored against the criteria the real trial used, which the system never sees. A "threshold" is a number with its measurement and direction, such as "ejection fraction at most 40%". The 30 trials hold 205 of them.
+
+- **Threshold recall:** of the real trial's thresholds, the share the draft reproduced (same measurement, same direction, value within 1%).
+- **Threshold precision:** of the draft's thresholds, the share that match the real trial.
+- **Variable recall:** of the measurements the real trial set a threshold on, the share the draft set any threshold on.
+- **Traceable:** the share of criteria that point to a source passage a reviewer can open.
+
+Figures are means over the 30 trials with 95% intervals from resampling the trials.
+
+| Model | Setup | Criteria | Threshold recall | Threshold precision | Variable recall | Traceable | Cost per draft | Seconds |
+|---|---|---|---|---|---|---|---|---|
+| Small | alone | 25.4 | 0.30 [0.23, 0.37] | 0.19 [0.15, 0.24] | 0.73 [0.64, 0.80] | 0% | $0.007 | 5 |
+| Small | retrieval | 24.8 | 0.29 [0.23, 0.35] | 0.15 [0.11, 0.19] | 0.77 [0.70, 0.84] | 100% | $0.067 | 21 |
+| Small | gate | 24.8 | 0.29 [0.23, 0.35] | 0.15 [0.11, 0.19] | 0.76 [0.68, 0.84] | 100% | $0.089 | 26 |
+| Large | alone | 33.8 | 0.36 [0.29, 0.44] | 0.23 [0.17, 0.28] | 0.79 [0.70, 0.86] | 0% | $0.025 | 10 |
+| Large | retrieval | 23.9 | 0.32 [0.25, 0.40] | 0.17 [0.12, 0.21] | 0.78 [0.71, 0.85] | 100% | $0.194 | 11 |
+| Large | gate | 23.9 | 0.32 [0.24, 0.39] | 0.17 [0.13, 0.21] | 0.78 [0.71, 0.85] | 100% | $0.214 | 15 |
+
+Differences on the same trials (paired, 95% interval):
+
+| Comparison | Threshold recall | Threshold precision |
+|---|---|---|
+| Small: retrieval minus alone | -0.02 [-0.07, +0.04] | -0.04 [-0.07, -0.01] |
+| Large: retrieval minus alone | -0.04 [-0.10, +0.02] | -0.06 [-0.10, -0.02] |
+| Small with gate minus large alone | -0.08 [-0.13, -0.02] | -0.08 [-0.12, -0.04] |
+| Large with gate minus small with gate | +0.03 [-0.00, +0.06] | +0.02 [-0.00, +0.04] |
+
+What the gate did with the cited drafts:
+
+| Model | Passed as supported | Flagged for the reviewer | Removed |
+|---|---|---|---|
+| Small | 54% | 45% | 1.2% |
+| Large | 80% | 18% | 1.8% |
+
+### What the numbers say
+
+- **Retrieval did not make the drafts closer to the real trial.** Threshold recall is the same within noise for both models, and precision is lower by 4 to 6 points, an interval that excludes zero. The workflow does not win on this measure, and this report does not claim it does.
+- **A small model with the workflow did not catch up with a large model alone.** It was 8 points lower on both recall and precision. The idea that the workflow lets a cheaper model match a dearer one is not supported here.
+- **What the workflow does add is checkability.** Every criterion in the workflow drafts points to a passage in a named precedent trial; none of the model-alone criteria point to anything. A reviewer of the model-alone draft has to verify 25 to 34 criteria from their own knowledge. A reviewer of the gated draft can open the source for each, and is told which ones to look at first.
+- **The gate changed almost nothing in the scores, as expected.** It removed 1 to 2% of criteria. Its job is sorting, not rewriting. With the large model, 80% of criteria passed clean; with the small model only 54% did, so the small model's draft costs the reviewer more attention.
+- **The workflow costs 8 to 10 times more per draft** (still under a quarter of a dollar) and, for the small model, four times longer.
+
+### Why the comparison is harder on the workflow than it looks
+
+These are possible explanations, listed so they can be tested. None has been tested yet.
+
+- **The model may have seen these trials.** The registry is public, and 27 of the 30 trials were posted before 2025, early enough to be in both models' training data. The model-alone setup may partly be recalling the real criteria, which the workflow is forbidden to see (the target trial and its family are excluded from search). A fair test needs trials posted after the models' training cut-off.
+- **The score rewards matching one trial's choices.** Whether a trial used an ejection fraction of 35 or 40 is a design choice. Precedent trials disagree with each other, so a draft built from precedents reproduces the common choice, not this trial's. Low precision partly measures that.
+- **The workflow writes one criterion per checklist topic.** The large model alone wrote 34 criteria; under the workflow it wrote 24. Fewer criteria means fewer chances to match.
+- **The thresholds the workflow missed may not be in the search results at all.** How often the right number was in the retrieved passages (the ceiling) was not measured in this run.
+- **The score counts only numeric thresholds.** About seven per trial. Criteria without a number (most of them) are not compared, because matching those needs the criterion-matching step that is not built yet.
+
+### What this does not show
+
+- Whether the model-alone criteria are *correct*. The comparison scores closeness to the real trial, not whether a claim is true or sourced. Nothing checked the model-alone drafts for invented thresholds, because there is no passage to check them against. That absence is the point of the workflow, but it is an argument, not a measurement.
+- Whether a reviewer is faster or more accurate with the gated draft. That needs a review study, planned with the review screen.
+- 30 trials is a small sample: intervals are about ±0.07.
+
+### What follows
+
+- Measure the ceiling: for each real threshold, was it in the retrieved evidence? This separates "search did not find it" from "the model did not use it".
+- Re-run on trials posted after the models' training cut-off, if the corpus has enough.
+- Build criterion matching so criteria without numbers are scored too.
+- Count unsupported specifics in the model-alone drafts by checking each of its thresholds against the whole corpus: a threshold no precedent trial has ever used is a candidate invention.
+- One prompt change was made just before this run: the drafting prompt now says rewording or shortening is not an "adaptation". Its effect was not measured separately.

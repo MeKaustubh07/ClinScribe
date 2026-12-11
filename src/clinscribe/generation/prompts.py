@@ -20,9 +20,11 @@ IDs that appear in <passages>.
 3. Stay on the topic you are given. Ignore passages about other topics.
 4. Prefer the wording and the threshold that the most trials used ("used by N trials"), \
 unless the trial description clearly calls for something else.
-5. If you change a number, a unit or a condition compared with the passages you cite, set \
-adapted to true and say what you changed in adaptation_note. If you copy the substance \
-unchanged, set adapted to false.
+5. Set adapted to true only when the substance differs from the passages you cite: a \
+number, a comparison, a unit, a time window, a named drug or test, or a condition was \
+changed, added or removed. Say what changed in adaptation_note. Rewording, shortening, \
+reordering, and taking one condition out of a longer passage are not adaptations: set \
+adapted to false for those.
 6. Keep the kind (inclusion or exclusion) of the passage you cite.
 7. Write one criterion for the topic. Add a second or a third only when the passages \
 contain clearly separate conditions that this trial needs. Each criterion is a single \

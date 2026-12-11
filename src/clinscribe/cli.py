@@ -263,6 +263,50 @@ def draft(
         raise typer.Exit(code=2)
 
 
+@app.command("eval-drafts")
+def eval_drafts(
+    n: int = typer.Option(30, help="test trials"),
+    models: str = typer.Option("haiku,sonnet", help="drafting models, comma-separated"),
+    max_cost: float = typer.Option(15.0, help="stop starting new trials after this many dollars"),
+    seed: str = typer.Option("threeway-v1"),
+) -> None:
+    """Draft each test trial three ways (model alone, with search, with search and
+    checks) on the same model, and score all three with the same ruler."""
+    import json
+
+    from clinscribe.core.llm import BedrockProvider, CachingProvider, ModelConfig
+    from clinscribe.evaluation.compare import run_comparison
+    from clinscribe.retrieval.dense import DenseSearch
+    from clinscribe.retrieval.hybrid import HybridRetriever
+    from clinscribe.retrieval.keyword import BM25Keyword
+    from clinscribe.retrieval.rerank import LocalReranker
+
+    settings = get_settings()
+    factory = make_session_factory()
+    table = {
+        "haiku": ModelConfig("haiku", settings.haiku_model_id, *settings.haiku_prices),
+        "sonnet": ModelConfig("sonnet", settings.sonnet_model_id, *settings.sonnet_prices),
+    }
+    chosen = [table[name.strip()] for name in models.split(",")]
+    provider = CachingProvider(
+        BedrockProvider(settings.aws_region, settings.bedrock_api_key), factory
+    )
+    embedder = get_embedder(settings)
+    keyword_leg = BM25Keyword(factory)
+    retriever = HybridRetriever(
+        factory, keyword_leg, DenseSearch(factory, embedder),
+        reranker=LocalReranker(settings.local_rerank_model, settings.model_cache_dir),
+    )  # fmt: skip
+    result = run_comparison(
+        factory, retriever, provider, chosen,
+        ModelConfig("haiku", settings.haiku_model_id, *settings.haiku_prices, max_tokens=500),
+        embedder, n=n, seed=seed, max_cost_usd=max_cost,
+        retrieval_config={"keyword": keyword_leg.name, "embedding_model": embedder.model},
+        log=lambda line: typer.echo(line, err=True),
+    )  # fmt: skip
+    typer.echo(json.dumps(result, indent=1))
+
+
 @app.command("eval-gate")
 def eval_gate(
     n: int = typer.Option(200, help="criteria to sample"),

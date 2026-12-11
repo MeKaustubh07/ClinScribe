@@ -34,7 +34,7 @@ Status is `implemented` (code and tests exist) or `planned` (with the week it is
 | R-021 | Where the corpus has no support, the draft says so instead of inventing a criterion. | implemented |
 | R-022 | Every draft records its configuration hash, token counts and cost; model calls stop at a set cost limit; identical requests are answered from a cache. | implemented |
 | R-030 | Every claim receives a verdict of supported, uncertain or unsupported, from citation, numeric, operator, unit, polarity and entailment checks. | implemented |
-| R-040 | Metrics are reported at claim level and section level separately, with confidence intervals; the automatic judge is calibrated against human labels. | planned (week 5) |
+| R-040 | Metrics are reported at claim level and section level separately, with confidence intervals; the automatic judge is calibrated against human labels. | partly (week 5: section-level comparison with intervals, judge calibrated; claim-level matching pending) |
 | R-050 | Accept, edit and reject each write one append-only, hash-chained audit event that the application cannot update or delete. | planned (week 6) |
 | R-051 | Every request is traced with per-step latency, token counts and cost. | planned (week 6) |
 | R-052 | CI blocks a change that regresses a gated metric beyond its tolerance. | planned (week 6) |
