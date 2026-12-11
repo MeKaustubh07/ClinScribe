@@ -6,15 +6,20 @@ ClinScribe drafts the eligibility-criteria section of a clinical trial protocol 
 
 ## Status
 
-**Weeks 1 to 3 of 7 complete, week 4 in progress: the reference library, the search layer, the drafting workflow, and the code half of the verification gate.** The repository fetches every heart-failure Phase 2/3 trial from ClinicalTrials.gov, splits each into individual criteria, and searches them by keyword and by meaning, with guards against test leakage. Drafting, verification, review and the full evaluation follow.
+**Weeks 1 to 4 of 7 complete, week 5 nearly so: the reference library, the search layer, the drafting workflow, the verification gate, and a comparison of the workflow against the same model used alone.** Review screen, audit trail and deployment follow.
 
 | | |
 |---|---|
-| Trials stored | 1,323 of 1,323 reported by the registry |
-| Criteria ("passages") | 24,025 |
+| Trials stored | 1,324 of 1,324 reported by the registry |
+| Criteria ("passages") | 24,056 |
 | Numeric facts extracted | 5,189 |
-| Hybrid search, exact recall in the top 10 / top 50 | 0.37 / 0.63 (ceiling 0.90) |
-| Tests | 274 |
+| Hybrid search with reranker, exact recall in the top 10 | 0.42 (0.37 without; ceiling 0.91) |
+| Deliberate errors caught by the gate's code checks | number 99%, direction 99.9%, no false alarms on 1,000 untouched criteria |
+| Criteria traceable to a source: workflow / model alone | 100% / 0% |
+| Real trial's thresholds reproduced: workflow / model alone | 0.32 / 0.36 (large model, 30 trials) |
+| Tests | 275 |
+
+**What the comparison showed.** On 30 held-out trials the workflow did not reproduce more of the real trial's thresholds than the same model alone, and the model alone almost never used a threshold that no trial uses. What the workflow adds is that every line points to a source and is sorted for the reviewer. The reason for the flat score was traced: only half of the thresholds reach the drafter, although 93% are in the corpus. The gate was also found to enforce a typing error in a source trial. All of it, with the next steps, is in the evaluation report.
 
 The recall figures use automatic labels on numeric criteria only. Details, comparisons and limits are in the [evaluation report](docs/reports/evaluation.md).
 

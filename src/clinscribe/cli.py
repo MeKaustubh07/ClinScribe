@@ -307,6 +307,57 @@ def eval_drafts(
     typer.echo(json.dumps(result, indent=1))
 
 
+@app.command("diagnose-drafts")
+def diagnose_drafts(run: int = typer.Argument(..., help="id of a draft_compare run")) -> None:
+    """For a finished comparison: where the real trial's thresholds were lost, and where
+    each draft's thresholds came from. Uses no model."""
+    import json
+
+    from clinscribe.evaluation.diagnose import diagnose
+    from clinscribe.retrieval.dense import DenseSearch
+    from clinscribe.retrieval.hybrid import HybridRetriever
+    from clinscribe.retrieval.keyword import BM25Keyword
+    from clinscribe.retrieval.rerank import LocalReranker
+
+    settings = get_settings()
+    factory = make_session_factory()
+    retriever = HybridRetriever(
+        factory, BM25Keyword(factory), DenseSearch(factory, get_embedder(settings)),
+        reranker=LocalReranker(settings.local_rerank_model, settings.model_cache_dir),
+    )  # fmt: skip
+    result = diagnose(factory, retriever, run, log=lambda line: typer.echo(line, err=True))
+    typer.echo(json.dumps(result, indent=1))
+
+
+@app.command("eval-coverage")
+def eval_coverage(
+    n: int = typer.Option(40, help="trials"),
+    seed: str = typer.Option("coverage-tune"),
+    skip_run: int = typer.Option(None, help="leave out the trials of this comparison run"),
+) -> None:
+    """How many of the real trial's thresholds reach the drafter, for several ways of
+    searching. Uses no model."""
+    import json
+
+    from clinscribe.evaluation.diagnose import evidence_coverage
+    from clinscribe.retrieval.dense import DenseSearch
+    from clinscribe.retrieval.hybrid import HybridRetriever
+    from clinscribe.retrieval.keyword import BM25Keyword
+    from clinscribe.retrieval.rerank import LocalReranker
+
+    settings = get_settings()
+    factory = make_session_factory()
+    retriever = HybridRetriever(
+        factory, BM25Keyword(factory), DenseSearch(factory, get_embedder(settings)),
+        reranker=LocalReranker(settings.local_rerank_model, settings.model_cache_dir),
+    )  # fmt: skip
+    result = evidence_coverage(
+        factory, retriever, n=n, seed=seed, skip_run=skip_run,
+        log=lambda line: typer.echo(line, err=True),
+    )  # fmt: skip
+    typer.echo(json.dumps(result, indent=1))
+
+
 @app.command("eval-gate")
 def eval_gate(
     n: int = typer.Option(200, help="criteria to sample"),

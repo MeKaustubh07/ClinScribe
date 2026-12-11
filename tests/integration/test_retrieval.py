@@ -233,6 +233,16 @@ def test_reranker_can_promote_from_beyond_the_requested_k(session_factory, corpu
     assert "NCT00000007" not in {r.nct_id for r in guarded}
 
 
+def test_a_shorter_list_is_the_start_of_a_longer_one(session_factory, corpus):
+    # the coverage experiment searches once at the largest k and cuts the list
+    legs = (BM25Keyword(session_factory), DenseSearch(session_factory, corpus))
+    for reranker in (None, OverlapReranker()):
+        retriever = HybridRetriever(session_factory, *legs, reranker=reranker)
+        long = retriever.search("LVEF 40%", RetrievalFilters(), k=6)
+        short = retriever.search("LVEF 40%", RetrievalFilters(), k=3)
+        assert [p.passage_id for p in short] == [p.passage_id for p in long[:3]]
+
+
 def test_overlap_reranker_scores_shared_words():
     assert OverlapReranker().scores("LVEF below 40%", ["LVEF 40%", "potassium"]) == [
         pytest.approx(2 / 3),

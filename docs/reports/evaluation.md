@@ -466,3 +466,112 @@ These are possible explanations, listed so they can be tested. None has been tes
 - Build criterion matching so criteria without numbers are scored too.
 - Count unsupported specifics in the model-alone drafts by checking each of its thresholds against the whole corpus: a threshold no precedent trial has ever used is a candidate invention.
 - One prompt change was made just before this run: the drafting prompt now says rewording or shortening is not an "adaptation". Its effect was not measured separately.
+
+## Week 5 — Why the comparison came out flat: two checks that need no model
+
+The three-way comparison left two questions. Both were answered from the stored drafts with `uv run clinscribe diagnose-drafts 20`, which re-runs the searches (they are deterministic) and calls no model.
+
+### Where the real trial's thresholds were lost
+
+Each of the 205 thresholds in the 30 real trials was followed through the workflow.
+
+| Stage | Thresholds | Share of 205 |
+|---|---|---|
+| In the real trials | 205 | 100% |
+| Used by at least one trial the search was allowed to see | 190 | 93% |
+| In the passages the search handed to the drafter | 98 | 48% |
+| Then written into the draft (small model) | 59 | 29% |
+| Then written into the draft (large model) | 65 | 32% |
+
+For comparison, the models alone reproduced 62 (small) and 77 (large).
+
+- **The search is the bottleneck, not the corpus and not the drafter.** The corpus holds 93% of the thresholds. The drafter only ever saw 48%. No draft built from that evidence can score above 0.48, and the large model alone scored 0.38.
+- **The drafter used about two thirds of what it was shown** (59 and 65 of 98). It almost never wrote a matching threshold that was not in its evidence (1 and 0 cases), which is the behaviour asked of it.
+- **Why the search misses** was tested next, and the first guess was wrong; see "More evidence, or a more specific query" below.
+
+### Where the drafts' thresholds came from
+
+Each threshold in each draft was sorted by who else uses it. "Another trial" means the same measurement, direction and value appears in at least one corpus trial outside the target's family.
+
+| Draft | Thresholds | Real trial uses it | In the evidence shown | Two or more other trials | One other trial | No trial in the corpus |
+|---|---|---|---|---|---|---|
+| Small model alone | 329 | 62 | — | 257 | 6 | 4 |
+| Large model alone | 345 | 77 | — | 258 | 6 | 4 |
+| Small, retrieval | 406 | 60 | 339 | 7 | 0 | 0 |
+| Small, gate | 403 | 60 | 337 | 6 | 0 | 0 |
+| Large, retrieval | 407 | 66 | 315 | 26 | 0 | 0 |
+| Large, gate | 396 | 65 | 328 | 3 | 0 | 0 |
+
+- **The models alone did not invent thresholds.** About 1% of their thresholds appear in no corpus trial, and another 2% in only one. The claim "a model alone makes numbers up" is not supported for numeric thresholds in this field. The models know the common cut-offs.
+- **So the workflow's value here is not catching invented numbers.** It is that the reviewer can see which trial each number came from. This narrows what the project can honestly claim.
+- **The gate did bring the large model's drafts back to their evidence:** thresholds that were in the corpus but not in the passages shown fell from 26 to 3.
+
+### The gate enforced a typing error in a source
+
+Twelve of the 13 claims the gate removed from the large model's drafts were the same case. Two precedent trials (sister trials) define uncontrolled hypertension as "systolic at 180 mmHg or above and/or diastolic blood pressure at 110 mmHg **or below**". That is plainly an error in the registry text; it should read "or above".
+
+1. The large model silently corrected it and wrote "110 mmHg or above".
+2. The code check compared the claim with its cited passage, found the directions opposed, and removed the claim. By its rules that is correct: the claim does not say what the source says.
+3. The repair step asked the model to try again. The model copied the source word for word, error included.
+4. That version passed as **supported** and is in 11 of the 30 final drafts.
+
+The gate checks that a draft is faithful to its sources. It does not check that the sources are right, and here faithfulness made the draft worse. Two trials agreeing did not help, because sister trials share their text. This is the clearest reason the human review step is not optional, and it sets three follow-ups:
+
+- When the code check finds a direction opposite to the source, flag the claim with both versions shown instead of removing it and asking for a copy.
+- Count agreement by trial family, not by trial, when deciding how well a threshold is supported.
+- Show the reviewer how many unrelated trials use the opposite direction for the same measurement. Among exclusion criteria on diastolic pressure in the corpus, 81 trials exclude high values and 28 exclude low ones.
+
+The small model's final drafts do not contain the erroneous wording; in the one draft where it used it, the claim was removed.
+
+### More evidence, or a more specific query
+
+Two guesses for why only half the thresholds reach the drafter: the search returns too few passages per topic (eight), or the query is too general because it names the topic and nothing about the trial. Both were tested with `uv run clinscribe eval-coverage --n 40 --skip-run 20`, on 40 trials that were not in the comparison, so the 30 comparison trials stay unseen. No model is involved: the measure is the share of the real trial's thresholds found in the passages the drafter would be handed.
+
+| Query | Passages per topic | Thresholds in the evidence | Change from the current setting | Passages per draft |
+|---|---|---|---|---|
+| Topic only (current) | 8 | 0.41 [0.34, 0.48] | | 191 |
+| Topic only | 16 | 0.52 [0.45, 0.60] | +0.12 [+0.08, +0.16] | 364 |
+| Topic + the trial's indication | 8 | 0.40 [0.32, 0.47] | −0.01 [−0.08, +0.05] | 146 |
+| Topic + the trial's indication | 16 | 0.51 [0.43, 0.57] | +0.10 [+0.04, +0.16] | 261 |
+
+- **Adding the trial's indication to the query did not help.** The guess that the search fails because it does not know which kind of heart failure the trial studies is not supported.
+- **Doubling the passages helps by about 12 points, at twice the reading cost for the drafter.** That is a real gain and a poor exchange rate: half the thresholds are still missing, against 93% present in the corpus.
+- **The limit looks structural.** A list of the eight or sixteen most relevant passages cannot show every threshold trials have used for a measurement; there are too many variants, and passages that repeat the commonest one crowd the list. Ranking better does not fix that either: the reranker results above move this by a few points.
+- **What would address it** is to stop relying on passages alone for numbers. The corpus already holds every threshold as a structured fact. For each topic that carries a number, the drafter can be given a short table of the thresholds in use and how many trial families use each, with a passage to cite for each row. That is one database query, costs a few lines of prompt, and would put most of the 93% in front of the drafter. It is the next change to build and then test on the 30 comparison trials.
+
+## Week 5 — Retrieval numbers re-run, and other reranker models
+
+### The week 2 and 3 numbers on the corrected extractor
+
+The fact extractor was corrected several times after the retrieval numbers were first measured (the corpus went from 5,022 to 5,189 facts), so the two headline runs were repeated on the same 200 development trials. Reference facts rose from 1,168 to 1,178.
+
+| Configuration | Concept@10 | Exact@10 | Exact@50 | Median / p95 latency | Run |
+|---|---|---|---|---|---|
+| Hybrid, no reranker | 0.860 | 0.372 [0.341, 0.404] | 0.633 [0.602, 0.664] | 42 / 54 ms | 21 |
+| Reranker reads 50 candidates | 0.967 | 0.415 [0.383, 0.448] | 0.633 | 1,077 / 2,554 ms | 22 |
+| Ceiling | | 0.907 | 0.907 | | |
+
+Paired, reranker minus none: exact@10 +0.043 [+0.015, +0.071]. The earlier figures were 0.369, 0.402 and +0.034. Nothing changed in substance: the conclusions of weeks 2 and 3 stand, and the reranker's gain is a little clearer.
+
+### Three reranker models on the same 60 trials
+
+Until now one reranker model had been tried. Three were compared on the first 60 of the development trials, all reading 50 candidates, all run locally.
+
+| Reranker | Size | Concept@10 | Exact@10 | Median latency | Run |
+|---|---|---|---|---|---|
+| None | | 0.844 | 0.404 [0.347, 0.461] | 45 ms | 23 |
+| `Xenova/ms-marco-MiniLM-L-6-v2` (in use) | 80 MB | 0.985 | 0.428 [0.370, 0.483] | 1,154 ms | 24 |
+| `Xenova/ms-marco-MiniLM-L-12-v2` | 120 MB | 0.998 | 0.483 [0.429, 0.533] | 2,305 ms | 25 |
+| `jinaai/jina-reranker-v1-turbo-en` | 150 MB | 0.889 | 0.366 [0.314, 0.422] | 1,352 ms | 26 |
+
+| Paired comparison (60 trials) | Exact@10 |
+|---|---|
+| 12-layer minus 6-layer | +0.055 [+0.005, +0.110] |
+| 6-layer minus none | +0.025 [−0.030, +0.079] |
+| Jina minus 6-layer | −0.062 [−0.114, −0.011] |
+
+- **The 12-layer model of the same family is better and twice as slow.** The gain is about five points, with an interval that only just clears zero on 60 trials.
+- **The Jina model is worse than the one in use**, and on exact matches no better than no reranker.
+- **No change is made on this evidence.** 60 trials is too few to switch a default when the lower end of the gain is half a point. The 12-layer model is the candidate to confirm on all 200 trials, and it matters more now that the search has been shown to be the bottleneck for drafting.
+- **Not tried:** `BAAI/bge-reranker-base` (1 GB) and a biomedical cross-encoder. The first is too slow to evaluate on the 8 GB laptop this runs on in reasonable time; the second is not available in the local runtime used here and would need a separate export. Both are left for the deployment machine.
+- With only 60 trials the 6-layer model's gain over no reranker is within noise here; on 200 trials it is not (see above). This is the same model and the same method, and shows how much 60 trials can and cannot tell.
