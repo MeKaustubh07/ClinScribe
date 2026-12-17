@@ -131,3 +131,27 @@ An edit sends the new text back through the verification gate, because an edited
 5. *How do you stop reviewers approving everything without reading?*
 6. *How would you reproduce the exact draft a reviewer saw six months ago?* (Run registry plus stored retrieved IDs plus versioned raw records.)
 7. *What would it take to make this fit for regulated use?* (Validation against written requirements, access management, retention, change control. The traceability matrix is the starting point.)
+
+## As built (week 6)
+
+The audit trail, the API and the review screen are in place. The decisions and their reasons are in [ADR 0013](../adr/0013-audit-trail-and-api.md). Where the code differs from the description above:
+
+- IDs are integers, as in the rest of the schema, not UUIDs. Each event still has its own `event_id`.
+- A decision also records **whose error it was** when a claim disagrees with its source (source, model, neither, undetermined). This came out of week 5, where the gate was found enforcing a typing error in a registry record ([ADR 0011](../adr/0011-direction-mismatches-go-to-a-person.md)).
+- An edit does not change the claim. It adds a new claim that points at the one it replaces, and the new wording goes through the gate.
+- The service connects as the table owner and takes on the restricted role for every connection. That proves the grants are sufficient and nothing more; a deployment gives the role its own login.
+- There is no `CLAIM_VERIFIED` event per claim. The gate's result is stored with each claim and counted in `DRAFT_CREATED`.
+- The screen also shows, for each numeric criterion, the thresholds earlier trials used and how many unrelated trial groups used each ([ADR 0012](../adr/0012-threshold-table.md)).
+
+Where to read the code:
+
+| File | What is in it |
+|---|---|
+| `review/audit.py` | The chain: `append` and `verify` |
+| `review/decisions.py` | A decision as one transaction: review row plus audit event |
+| `review/views.py` | State computed from the rows; the export |
+| `api/app.py`, `api/auth.py` | Routes, roles, passwords and tokens |
+| `ui/app.py`, `ui/client.py` | The screen, which reaches the system only over HTTP |
+| `migrations/versions/0005_audit_trail.py` | The table, the trigger and the grants |
+
+The tests in `tests/integration/test_audit.py` are the shortest description of what the trail guarantees; `tests/integration/test_ui.py` drives the screen through sign-in, drafting, a decision, an export and a chain check.

@@ -146,6 +146,11 @@ def _engine():
 @pytest.fixture
 def session_factory(_engine) -> Iterator[sessionmaker[Session]]:
     with _engine.begin() as connection:
+        # the audit trail refuses to be emptied; only the owner can switch that off,
+        # which is what a test database's clean start needs
+        connection.execute(text("alter table audit_event disable trigger user"))
+        connection.execute(text("truncate audit_event"))
+        connection.execute(text("alter table audit_event enable trigger user"))
         connection.execute(
             text(
                 "truncate draft_claim, draft, llm_cache, eval_item, eval_run, run_config, passage_embedding, passage_fact, "
@@ -153,3 +158,19 @@ def session_factory(_engine) -> Iterator[sessionmaker[Session]]:
             )
         )
     yield sessionmaker(_engine, expire_on_commit=False)
+
+
+@pytest.fixture
+def app_session_factory(session_factory) -> sessionmaker[Session]:
+    """Sessions that work as the application's restricted database role."""
+    from clinscribe.core.db import make_session_factory
+
+    with session_factory() as session:
+        exists = session.execute(
+            text("select 1 from pg_roles where rolname = 'clinscribe_app'")
+        ).scalar()
+    if not exists:
+        if os.environ.get("CLINSCRIBE_REQUIRE_DB") == "1":
+            raise RuntimeError("role clinscribe_app is missing: run scripts/create_roles.sql")
+        pytest.skip("role clinscribe_app is missing: run scripts/create_roles.sql")
+    return make_session_factory(get_settings().test_database_url, role="clinscribe_app")

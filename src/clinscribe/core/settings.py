@@ -1,5 +1,7 @@
 """Configuration, read from environment variables (prefix CLINSCRIBE_) or a .env file."""
 
+from typing import Any
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -38,6 +40,16 @@ class Settings(BaseSettings):
     bedrock_api_key: str | None = None
     aws_region: str = "ap-southeast-2"
     model_cache_dir: str = "data/models"
+
+    # The API. The secret signs login tokens: set a long random value in .env. With no
+    # secret the API does not start. Users are a JSON object in .env, written by
+    # `clinscribe api-user`: {"name": {"roles": ["reviewer"], "password_hash": "scrypt$..."}}
+    api_secret: str | None = None
+    api_users: dict[str, dict[str, Any]] = {}
+    api_token_minutes: int = 480
+    # The database role the API works as: it can read and add rows, nothing else.
+    api_db_role: str | None = "clinscribe_app"
+    api_max_cost_usd: float = 1.0  # spending stop for one draft requested through the API
 
 
 def get_settings() -> Settings:

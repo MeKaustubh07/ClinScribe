@@ -37,9 +37,10 @@ Status is `implemented` (code and tests exist) or `planned` (with the week it is
 | R-030 | Every claim receives a verdict of supported, uncertain or unsupported, from citation, numeric, operator, unit, polarity and entailment checks. | implemented |
 | R-031 | A threshold whose direction is the opposite of its source's is flagged, not removed: both versions and the source's words are kept, the claim stays uncertain, and a reviewer's decision is recorded append-only with whose error it was. | implemented |
 | R-040 | Metrics are reported at claim level and section level separately, with confidence intervals; the automatic judge is calibrated against human labels. | partly (week 5: section-level comparison with intervals, judge calibrated; claim-level matching pending) |
-| R-050 | Accept, edit and reject each write one append-only, hash-chained audit event that the application cannot update or delete. | planned (week 6) |
+| R-050 | Accept, edit and reject each write one append-only, hash-chained audit event that the application cannot update or delete. | implemented |
+| R-053 | Drafting, review, export and the audit trail are reached only through an authenticated API in which each action needs a role; the service works as a database role that can read and add rows and cannot change or delete any. | implemented |
 | R-051 | Every request is traced with per-step latency, token counts and cost. | planned (week 6) |
 | R-052 | CI blocks a change that regresses a gated metric beyond its tolerance. | planned (week 6) |
 | R-060 | A red-team suite reports attack success rate before and after mitigations. | planned (week 7) |
 | R-061 | Infrastructure is defined in code with least-privilege roles and a budget alarm. | planned (week 7) |
-| R-070 | Every screen and document states that the system is not for clinical use. | planned (week 6) |
+| R-070 | Every screen and document states that the system is not for clinical use. | implemented |

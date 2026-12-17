@@ -409,6 +409,143 @@ def review_claim(
     typer.echo(f"recorded as review {review_id}")
 
 
+audit_app = typer.Typer(no_args_is_help=True, help="The audit trail.")
+app.add_typer(audit_app, name="audit")
+
+
+@audit_app.command("verify")
+def audit_verify() -> None:
+    """Recompute the hash chain. Exit code 1 if any event has been changed or removed."""
+    from clinscribe.review import audit
+
+    result = audit.verify(make_session_factory())
+    if result.ok:
+        typer.echo(f"ok: {result.events} events, head {result.head}")
+        return
+    typer.echo(
+        f"BROKEN at event {result.broken_at}: {result.problem} "
+        f"({result.events} earlier events check out)",
+        err=True,
+    )
+    raise typer.Exit(code=1)
+
+
+@audit_app.command("show")
+def audit_show(
+    draft: int = typer.Option(None, help="only this draft"),
+    limit: int = typer.Option(50, help="the newest N events"),
+) -> None:
+    """List events, oldest first."""
+    from clinscribe.review import views
+
+    with make_session_factory()() as session:
+        for e in views.events(session, draft, limit):
+            what = f" claim {e['claim_id']}" if e["claim_id"] else ""
+            why = f" ({e['reason']})" if e["reason"] else ""
+            typer.echo(f"{e['seq']:>5}  {e['occurred_at'][:19]}  {e['actor']:<14} "
+                       f"{e['action']:<15} draft {e['draft_id']}{what}{why}  {e['row_hash'][:12]}")  # fmt: skip
+
+
+@app.command("api-user")
+def api_user(
+    name: str = typer.Argument(..., help="the name that will appear on audit events"),
+    roles: str = typer.Option(..., help="comma-separated: author, reviewer, auditor"),
+) -> None:
+    """Make a user for the API. Asks for a password and prints the line to put in .env;
+    the password itself is stored nowhere."""
+    import json
+
+    from clinscribe.api.auth import ROLES, hash_password
+
+    chosen = [role.strip() for role in roles.split(",") if role.strip()]
+    unknown = [role for role in chosen if role not in ROLES]
+    if unknown or not chosen:
+        raise typer.BadParameter(f"roles must be from {ROLES}")
+    password = typer.prompt("Password", hide_input=True, confirmation_prompt=True)
+    if len(password) < 10:
+        raise typer.BadParameter("use at least 10 characters")
+    users = dict(get_settings().api_users)
+    users[name] = {"roles": chosen, "password_hash": hash_password(password)}
+    typer.echo("Put this line in .env (replacing any existing CLINSCRIBE_API_USERS line):")
+    typer.echo(f"CLINSCRIBE_API_USERS='{json.dumps(users)}'")
+
+
+@app.command()
+def serve(
+    host: str = typer.Option("127.0.0.1"),
+    port: int = typer.Option(8000),
+    model: str = typer.Option("haiku", help="drafting model: haiku or sonnet"),
+) -> None:
+    """Run the API. Needs CLINSCRIBE_API_SECRET and at least one user in .env."""
+    import threading
+
+    import uvicorn
+
+    from clinscribe.api.app import create_app
+    from clinscribe.core.llm import BedrockProvider, CachingProvider, ModelConfig
+    from clinscribe.generation.schemas import DraftResult, Synopsis
+    from clinscribe.generation.thresholds import ThresholdTable
+    from clinscribe.generation.workflow import DraftingWorkflow
+    from clinscribe.retrieval.dense import DenseSearch
+    from clinscribe.retrieval.hybrid import HybridRetriever
+    from clinscribe.retrieval.keyword import BM25Keyword
+    from clinscribe.retrieval.rerank import LocalReranker
+    from clinscribe.review.decisions import ReviewService
+    from clinscribe.verification.gate import Verifier
+
+    settings = get_settings()
+    if not settings.api_secret:
+        typer.echo("Set CLINSCRIBE_API_SECRET in .env (32 or more random characters).", err=True)
+        raise typer.Exit(code=2)
+    if not settings.api_users:
+        typer.echo("No users: make one with `clinscribe api-user NAME --roles ...`.", err=True)
+        raise typer.Exit(code=2)
+    if model not in ("haiku", "sonnet"):
+        raise typer.BadParameter("model must be haiku or sonnet")
+    # every query the service makes runs as the restricted role
+    factory = make_session_factory(role=settings.api_db_role)
+    small = ModelConfig("haiku", settings.haiku_model_id, *settings.haiku_prices, max_tokens=500)
+    drafter = None
+    verifier = Verifier(None)
+    if settings.bedrock_api_key:
+        llm = CachingProvider(
+            BedrockProvider(settings.aws_region, settings.bedrock_api_key), factory
+        )
+        verifier = Verifier(llm, small)
+        embedder = get_embedder(settings)
+        keyword_leg = BM25Keyword(factory)
+        drafting_model = (
+            ModelConfig("haiku", settings.haiku_model_id, *settings.haiku_prices)
+            if model == "haiku"
+            else ModelConfig("sonnet", settings.sonnet_model_id, *settings.sonnet_prices)
+        )
+        flow = DraftingWorkflow(
+            retriever=HybridRetriever(
+                factory, keyword_leg, DenseSearch(factory, embedder),
+                reranker=LocalReranker(settings.local_rerank_model, settings.model_cache_dir),
+            ),
+            provider=llm, model=drafting_model, verifier=verifier, embedder=embedder,
+            retrieval_config={"keyword": keyword_leg.name, "embedding_model": embedder.model,
+                              "provider": "bedrock"},
+            threshold_table=ThresholdTable(factory),
+        )  # fmt: skip
+        one_at_a_time = threading.Lock()  # a workflow object keeps one draft's running cost
+
+        def drafter(synopsis: Synopsis, actor: str) -> DraftResult:
+            with one_at_a_time:
+                return flow.run(
+                    synopsis, max_cost_usd=settings.api_max_cost_usd, save_to=factory, actor=actor
+                )
+    else:
+        typer.echo("No Bedrock key: existing drafts can be reviewed, new ones cannot be made.",
+                   err=True)  # fmt: skip
+    api = create_app(
+        factory, secret=settings.api_secret, users=settings.api_users, drafter=drafter,
+        review=ReviewService(factory, verifier), token_minutes=settings.api_token_minutes,
+    )  # fmt: skip
+    uvicorn.run(api, host=host, port=port)
+
+
 @app.command("eval-gate")
 def eval_gate(
     n: int = typer.Option(200, help="criteria to sample"),

@@ -1,0 +1,191 @@
+"""The HTTP service: the only way a screen reaches drafting, review and the audit trail.
+
+    POST /login                     name and password in, a signed token out
+    POST /drafts                    author: draft a section from a trial description
+    GET  /drafts                    any signed-in user: drafts made through the API
+    GET  /drafts/{id}               the draft as it stands: claims, sources, decisions
+    GET  /drafts/{id}/options       the thresholds earlier trials used, per numeric topic
+    POST /claims/{id}/decision      reviewer: accept, edit or reject one claim
+    POST /drafts/{id}/export        reviewer: the approved criteria as a document
+    GET  /audit                     auditor: the events, oldest first
+    GET  /audit/verify              auditor: recompute the chain
+    GET  /health                    no login: is the service and its database up
+
+The service is built by `create_app` from the parts it needs, so tests hand it a test
+database and a stand-in drafter, and the real wiring lives in one place (`serve` in
+the command line). It holds no state of its own between requests.
+"""
+
+from collections.abc import Callable
+from typing import Annotated, Any, Literal
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import text
+from sqlalchemy.orm import Session, sessionmaker
+
+from clinscribe.api.auth import User, make_token, read_token, verify_password
+from clinscribe.generation.schemas import DraftResult, Synopsis
+from clinscribe.generation.thresholds import FACET_VARIABLES, ThresholdTable
+from clinscribe.retrieval.types import RetrievalFilters
+from clinscribe.review import audit, views
+from clinscribe.review.decisions import NotFound, ReviewError, ReviewService
+
+Drafter = Callable[[Synopsis, str], DraftResult]  # (trial description, who asked) -> draft
+
+
+class LoginIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    username: str = Field(min_length=1, max_length=120)
+    password: str = Field(min_length=1, max_length=500)
+
+
+class DecisionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    decision: Literal["accept_generated", "accept_source", "edit", "reject"]
+    cause: Literal["source_error", "model_error", "neither", "undetermined"] | None = None
+    final_text: str | None = Field(default=None, max_length=600)
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+def create_app(
+    session_factory: sessionmaker[Session],
+    *,
+    secret: str,
+    users: dict[str, dict[str, Any]],
+    review: ReviewService | None = None,
+    drafter: Drafter | None = None,
+    token_minutes: int = 480,
+) -> FastAPI:
+    if len(secret) < 32:
+        raise ValueError("the API secret must be at least 32 characters")
+    review = review or ReviewService(session_factory)
+    app = FastAPI(title="ClinScribe", description=views.NOTICE, version="0.1.0")
+
+    @app.middleware("http")
+    async def notice(request: Request, call_next: Any) -> Any:
+        response = await call_next(request)
+        response.headers["X-ClinScribe-Notice"] = views.NOTICE
+        return response
+
+    @app.exception_handler(NotFound)
+    async def not_found(_: Request, error: NotFound) -> JSONResponse:
+        return JSONResponse({"detail": str(error)}, status_code=404)
+
+    @app.exception_handler(ReviewError)
+    async def refused(_: Request, error: ReviewError) -> JSONResponse:
+        return JSONResponse({"detail": str(error)}, status_code=422)
+
+    def signed_in(authorization: Annotated[str | None, Header()] = None) -> User:
+        scheme, _, token = (authorization or "").partition(" ")
+        user = read_token(secret, token) if scheme.lower() == "bearer" else None
+        if user is None:
+            raise HTTPException(401, "sign in first", {"WWW-Authenticate": "Bearer"})
+        return user
+
+    def needs(role: str) -> Callable[[User], User]:
+        def check(user: Annotated[User, Depends(signed_in)]) -> User:
+            if role not in user.roles:
+                raise HTTPException(403, f"this needs the {role} role")
+            return user
+
+        return check
+
+    @app.get("/health")
+    def health() -> dict[str, str]:
+        with session_factory() as session:
+            session.execute(text("SELECT 1"))
+        return {"status": "ok"}
+
+    @app.post("/login")
+    def login(body: LoginIn) -> dict[str, Any]:
+        entry = users.get(body.username)
+        # the password is checked even for an unknown name, so that a wrong name and a
+        # wrong password take the same time and give the same answer
+        stored = entry["password_hash"] if entry else "scrypt$16384$8$1$AAAA$AAAA"
+        if not verify_password(body.password, stored) or entry is None:
+            raise HTTPException(401, "wrong name or password")
+        user = User(body.username, frozenset(entry.get("roles", [])))
+        return {
+            "token": make_token(secret, user, token_minutes * 60),
+            "user": user.name, "roles": sorted(user.roles),
+        }  # fmt: skip
+
+    @app.post("/drafts", status_code=201)
+    def create_draft(
+        synopsis: Synopsis, user: Annotated[User, Depends(needs("author"))]
+    ) -> dict[str, Any]:
+        if drafter is None:
+            raise HTTPException(503, "drafting is not configured on this server")
+        result = drafter(synopsis, user.name)
+        if result.draft_id is None:
+            raise HTTPException(502, {"status": result.status, "refusals": result.refusals})
+        with session_factory() as session:
+            return views.draft_view(session, result.draft_id)
+
+    @app.get("/drafts")
+    def drafts(_: Annotated[User, Depends(signed_in)]) -> list[dict[str, Any]]:
+        with session_factory() as session:
+            return views.list_drafts(session)
+
+    @app.get("/drafts/{draft_id}")
+    def draft(draft_id: int, _: Annotated[User, Depends(signed_in)]) -> dict[str, Any]:
+        with session_factory() as session:
+            return views.draft_view(session, draft_id)
+
+    @app.post("/claims/{claim_id}/decision", status_code=201)
+    def decide(
+        claim_id: int, body: DecisionIn, user: Annotated[User, Depends(needs("reviewer"))]
+    ) -> dict[str, Any]:
+        done = review.decide(
+            claim_id, decision=body.decision, actor=user.name, cause=body.cause,
+            final_text=body.final_text, reason=body.reason,
+        )  # fmt: skip
+        return {
+            "review_id": done.review_id, "event_seq": done.event_seq,
+            "new_claim_id": done.new_claim_id, "new_verdict": done.new_verdict,
+        }  # fmt: skip
+
+    @app.post("/drafts/{draft_id}/export", status_code=201)
+    def export(draft_id: int, user: Annotated[User, Depends(needs("reviewer"))]) -> dict[str, Any]:
+        return views.export(session_factory, draft_id, user.name)
+
+    @app.get("/drafts/{draft_id}/options")
+    def options(draft_id: int, _: Annotated[User, Depends(signed_in)]) -> dict[str, Any]:
+        """For each topic of this draft that carries a number: the thresholds earlier
+        trials set, and how many unrelated groups of trials used each. The drafter picked
+        one; the reviewer should see what it picked from."""
+        with session_factory() as session:
+            view = views.draft_view(session, draft_id)
+        phase = (view["synopsis"] or {}).get("phase")
+        filters = RetrievalFilters(phases=(phase,) if isinstance(phase, str) else ())
+        table = ThresholdTable(session_factory)
+        found: dict[str, list[dict[str, Any]]] = {}
+        for facet in sorted({c["facet"] for c in view["claims"]} & set(FACET_VARIABLES)):
+            found[facet] = [
+                {
+                    "kind": row.kind, "threshold": row.shown, "families": row.families,
+                    "passage_id": row.passage.passage_id, "nct_id": row.passage.nct_id,
+                    "text": row.passage.text,
+                }
+                for row in table.rows(facet, filters)
+            ]  # fmt: skip
+        return {"draft_id": draft_id, "options": found, "notice": views.NOTICE}
+
+    @app.get("/audit")
+    def audit_events(
+        _: Annotated[User, Depends(needs("auditor"))], draft_id: int | None = None
+    ) -> list[dict[str, Any]]:
+        with session_factory() as session:
+            return views.events(session, draft_id)
+
+    @app.get("/audit/verify")
+    def audit_verify(_: Annotated[User, Depends(needs("auditor"))]) -> dict[str, Any]:
+        result = audit.verify(session_factory)
+        return {
+            "ok": result.ok, "events": result.events, "head": result.head,
+            "broken_at": result.broken_at, "problem": result.problem,
+        }  # fmt: skip
+
+    return app

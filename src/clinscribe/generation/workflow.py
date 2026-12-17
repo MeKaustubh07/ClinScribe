@@ -49,6 +49,7 @@ from clinscribe.generation.thresholds import ThresholdRow, ThresholdTable
 from clinscribe.retrieval.embedder import Embedder
 from clinscribe.retrieval.hybrid import HybridRetriever
 from clinscribe.retrieval.types import RetrievalFilters
+from clinscribe.review import audit
 from clinscribe.verification.checks import Cited
 from clinscribe.verification.entailment import PROMPT_HASH as ENTAILMENT_PROMPT_HASH
 from clinscribe.verification.gate import Verifier
@@ -436,7 +437,11 @@ class DraftingWorkflow:
         *,
         max_cost_usd: float | None = None,
         save_to: sessionmaker[Session] | None = None,
+        actor: str | None = None,
     ) -> DraftResult:
+        """`actor` names the person who asked for the draft. When given, the saved draft
+        carries the name and one DRAFT_CREATED event joins the audit trail, in the same
+        transaction as the draft. Evaluation runs give none and leave no audit event."""
         raw = synopsis.model_dump() if isinstance(synopsis, Synopsis) else synopsis
         self._budget = Budget(max_cost_usd)
         begin = time.perf_counter()
@@ -472,7 +477,7 @@ class DraftingWorkflow:
             "drafting failed" in refusal for refusal in result.refusals
         )
         if save_to is not None and not attempted_nothing:
-            result.draft_id = _save(save_to, raw, config, result)
+            result.draft_id = _save(save_to, raw, config, result, actor)
         return result
 
 
@@ -481,6 +486,7 @@ def _save(
     raw: dict[str, Any],
     config: dict[str, Any],
     result: DraftResult,
+    actor: str | None = None,
 ) -> int:
     with session_factory.begin() as session:
         if session.get(RunConfig, result.config_hash) is None:
@@ -491,6 +497,7 @@ def _save(
             refusals=result.refusals, rejected=[r.model_dump() for r in result.rejected],
             cost_usd=result.cost_usd, input_tokens=result.input_tokens,
             output_tokens=result.output_tokens, latency_ms=result.latency_ms,
+            created_by=actor,
         )  # fmt: skip
         session.add(draft)
         session.flush()
@@ -505,5 +512,25 @@ def _save(
                             "reasons": claim.reasons, "mismatches": claim.mismatches}
                     if claim.verdict else None,
                 )
+            )  # fmt: skip
+        if actor is not None:
+            verdicts = [claim.verdict or "not_verified" for claim in result.claims]
+            audit.append(
+                session,
+                audit.AuditEventIn(
+                    actor=actor, action="DRAFT_CREATED", draft_id=draft.id,
+                    config_hash=result.config_hash,
+                    model_id=(config.get("model") or {}).get("model_id"),
+                    prompt_hash=config.get("prompt_hash"),
+                    cited_passage_ids=sorted(
+                        {pid for claim in result.claims for pid in claim.cited_passage_ids}
+                    ),
+                    details={
+                        "status": result.status, "claims": len(result.claims),
+                        "removed_by_the_gate": len(result.unsupported),
+                        "verdicts": {v: verdicts.count(v) for v in sorted(set(verdicts))},
+                        "not_drafted": len(result.refusals),
+                    },
+                ),
             )  # fmt: skip
         return draft.id
