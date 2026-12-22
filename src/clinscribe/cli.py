@@ -455,12 +455,14 @@ def api_user(
     the password itself is stored nowhere."""
     import json
 
-    from clinscribe.api.auth import ROLES, hash_password
+    from clinscribe.api.auth import GUEST_PREFIX, ROLES, hash_password
 
     chosen = [role.strip() for role in roles.split(",") if role.strip()]
     unknown = [role for role in chosen if role not in ROLES]
     if unknown or not chosen:
         raise typer.BadParameter(f"roles must be from {ROLES}")
+    if name.startswith(GUEST_PREFIX):
+        raise typer.BadParameter(f"a name must not start with {GUEST_PREFIX!r}")
     password = typer.prompt("Password", hide_input=True, confirmation_prompt=True)
     if len(password) < 10:
         raise typer.BadParameter("use at least 10 characters")
@@ -478,11 +480,12 @@ def serve(
 ) -> None:
     """Run the API. Needs CLINSCRIBE_API_SECRET and at least one user in .env."""
     import threading
+    from dataclasses import replace
 
     import uvicorn
 
-    from clinscribe.api.app import create_app
-    from clinscribe.core.llm import BedrockProvider, CachingProvider, ModelConfig
+    from clinscribe.api.app import Demo, create_app
+    from clinscribe.core.llm import CachingProvider, provider_and_models
     from clinscribe.generation.schemas import DraftResult, Synopsis
     from clinscribe.generation.thresholds import ThresholdTable
     from clinscribe.generation.workflow import DraftingWorkflow
@@ -497,28 +500,26 @@ def serve(
     if not settings.api_secret:
         typer.echo("Set CLINSCRIBE_API_SECRET in .env (32 or more random characters).", err=True)
         raise typer.Exit(code=2)
-    if not settings.api_users:
+    if not settings.api_users and not settings.demo_mode:
         typer.echo("No users: make one with `clinscribe api-user NAME --roles ...`.", err=True)
         raise typer.Exit(code=2)
     if model not in ("haiku", "sonnet"):
         raise typer.BadParameter("model must be haiku or sonnet")
     # every query the service makes runs as the restricted role
-    factory = make_session_factory(role=settings.api_db_role)
-    small = ModelConfig("haiku", settings.haiku_model_id, *settings.haiku_prices, max_tokens=500)
+    factory = make_session_factory(role=settings.api_db_role or None)
     drafter = None
     verifier = Verifier(None)
-    if settings.bedrock_api_key:
-        llm = CachingProvider(
-            BedrockProvider(settings.aws_region, settings.bedrock_api_key), factory
-        )
-        verifier = Verifier(llm, small)
+    has_key = (
+        settings.anthropic_api_key if settings.llm_provider == "anthropic"
+        else settings.bedrock_api_key
+    )  # fmt: skip
+    if has_key:
+        provider, models = provider_and_models(settings)
+        llm = CachingProvider(provider, factory)
+        verifier = Verifier(llm, replace(models["haiku"], max_tokens=500))
         embedder = get_embedder(settings)
         keyword_leg = BM25Keyword(factory)
-        drafting_model = (
-            ModelConfig("haiku", settings.haiku_model_id, *settings.haiku_prices)
-            if model == "haiku"
-            else ModelConfig("sonnet", settings.sonnet_model_id, *settings.sonnet_prices)
-        )
+        drafting_model = models[model]
         flow = DraftingWorkflow(
             retriever=HybridRetriever(
                 factory, keyword_leg, DenseSearch(factory, embedder),
@@ -526,7 +527,7 @@ def serve(
             ),
             provider=llm, model=drafting_model, verifier=verifier, embedder=embedder,
             retrieval_config={"keyword": keyword_leg.name, "embedding_model": embedder.model,
-                              "provider": "bedrock"},
+                              "provider": settings.llm_provider},
             threshold_table=ThresholdTable(factory),
         )  # fmt: skip
         one_at_a_time = threading.Lock()  # a workflow object keeps one draft's running cost
@@ -537,13 +538,72 @@ def serve(
                     synopsis, max_cost_usd=settings.api_max_cost_usd, save_to=factory, actor=actor
                 )
     else:
-        typer.echo("No Bedrock key: existing drafts can be reviewed, new ones cannot be made.",
-                   err=True)  # fmt: skip
+        typer.echo(
+            f"No key for {settings.llm_provider}: existing drafts can be reviewed, "
+            "new ones cannot be made.", err=True,
+        )  # fmt: skip
     api = create_app(
         factory, secret=settings.api_secret, users=settings.api_users, drafter=drafter,
         review=ReviewService(factory, verifier), token_minutes=settings.api_token_minutes,
+        demo=Demo(settings.demo_daily_usd, settings.demo_drafts_per_visitor)
+        if settings.demo_mode else None,
     )  # fmt: skip
+    if settings.demo_mode:
+        typer.echo(
+            f"Demo mode: guests may draft, up to {settings.demo_drafts_per_visitor} each and "
+            f"${settings.demo_daily_usd:.2f} a day in total.", err=True,
+        )  # fmt: skip
     uvicorn.run(api, host=host, port=port)
+
+
+@app.command("demo-examples")
+def demo_examples(
+    model: str = typer.Option("sonnet", help="drafting model: haiku or sonnet"),
+    max_cost: float = typer.Option(0.60, help="spending stop for each example"),
+) -> None:
+    """Draft the trial descriptions in examples/ as the user "example". Guests of a demo
+    server can read these drafts when the day's budget for new ones is used up."""
+    import json
+    from dataclasses import replace
+    from pathlib import Path
+
+    from clinscribe.core.llm import CachingProvider, provider_and_models
+    from clinscribe.generation.thresholds import ThresholdTable
+    from clinscribe.generation.workflow import DraftingWorkflow
+    from clinscribe.retrieval.dense import DenseSearch
+    from clinscribe.retrieval.hybrid import HybridRetriever
+    from clinscribe.retrieval.keyword import BM25Keyword
+    from clinscribe.retrieval.rerank import LocalReranker
+    from clinscribe.verification.gate import Verifier
+
+    settings = get_settings()
+    if model not in ("haiku", "sonnet"):
+        raise typer.BadParameter("model must be haiku or sonnet")
+    factory = make_session_factory()
+    provider, models = provider_and_models(settings)
+    llm = CachingProvider(provider, factory)
+    embedder = get_embedder(settings)
+    keyword_leg = BM25Keyword(factory)
+    small = replace(models["haiku"], max_tokens=500)
+    flow = DraftingWorkflow(
+        retriever=HybridRetriever(
+            factory, keyword_leg, DenseSearch(factory, embedder),
+            reranker=LocalReranker(settings.local_rerank_model, settings.model_cache_dir),
+        ),
+        provider=llm,
+        model=models[model], verifier=Verifier(llm, small), embedder=embedder,
+        retrieval_config={"keyword": keyword_leg.name, "embedding_model": embedder.model,
+                          "provider": settings.llm_provider},
+        threshold_table=ThresholdTable(factory),
+    )  # fmt: skip
+    for path in sorted(Path("examples").glob("*.json")):
+        if path.name.startswith("outside"):
+            continue  # that one exists to show a refusal
+        result = flow.run(
+            json.loads(path.read_text()), max_cost_usd=max_cost, save_to=factory, actor="example"
+        )
+        typer.echo(f"{path.name}: draft {result.draft_id}, {result.status}, "
+                   f"{len(result.claims)} criteria, ${result.cost_usd:.3f}")  # fmt: skip
 
 
 @app.command("eval-gate")

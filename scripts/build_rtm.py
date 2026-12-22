@@ -42,6 +42,7 @@ IMPLEMENTED_IN = {
     "R-031": "verification/checks.py, review/decisions.py",
     "R-050": "review/audit.py, review/decisions.py, migrations/versions/0005_audit_trail.py",
     "R-053": "api/app.py, api/auth.py, review/views.py, core/db.py",
+    "R-054": "api/app.py, api/auth.py, review/views.py",
     "R-070": "ui/app.py, api/app.py, review/views.py, generation/schemas.py",
 }
 

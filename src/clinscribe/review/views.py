@@ -154,7 +154,11 @@ def export(session_factory: sessionmaker[Session], draft_id: int, actor: str) ->
         }  # fmt: skip
 
 
-def list_drafts(session: Session, limit: int = 50) -> list[dict[str, Any]]:
+def list_drafts(
+    session: Session, limit: int = 50, authors: tuple[str, ...] | None = None
+) -> list[dict[str, Any]]:
+    """Drafts made through the service, newest first. `authors` limits the list to
+    drafts those people asked for (a guest sees their own and the examples)."""
     rows = session.execute(
         text(
             """
@@ -162,10 +166,11 @@ def list_drafts(session: Session, limit: int = 50) -> list[dict[str, Any]]:
                    indication, count(c.id) AS claims
             FROM draft d LEFT JOIN draft_claim c ON c.draft_id = d.id
             WHERE d.created_by IS NOT NULL
+              AND (CAST(:authors AS text[]) IS NULL OR d.created_by = ANY(CAST(:authors AS text[])))
             GROUP BY d.id ORDER BY d.id DESC LIMIT :limit
             """
         ),
-        {"limit": limit},
+        {"limit": limit, "authors": list(authors) if authors is not None else None},
     )
     return [
         {
@@ -174,6 +179,38 @@ def list_drafts(session: Session, limit: int = 50) -> list[dict[str, Any]]:
         }
         for r in rows
     ]  # fmt: skip
+
+
+def draft_author(session: Session, draft_id: int) -> str | None:
+    draft = session.get(Draft, draft_id)
+    if draft is None:
+        raise NotFound(f"no draft {draft_id}")
+    return draft.created_by
+
+
+def claim_draft_id(session: Session, claim_id: int) -> int:
+    claim = session.get(DraftClaim, claim_id)
+    if claim is None:
+        raise NotFound(f"no claim {claim_id}")
+    return claim.draft_id
+
+
+def guest_usage_today(session: Session, visitor: str) -> tuple[float, int]:
+    """(dollars spent on all guests' drafts today, drafts this visitor made today). The
+    day is the database's, in UTC."""
+    row = session.execute(
+        text(
+            """
+            SELECT coalesce(sum(cost_usd), 0) AS spent,
+                   count(*) FILTER (WHERE created_by = :visitor) AS mine
+            FROM draft
+            WHERE created_by LIKE 'guest-%'
+              AND created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
+            """
+        ),
+        {"visitor": visitor},
+    ).one()
+    return float(row.spent), int(row.mine)
 
 
 def events(session: Session, draft_id: int | None = None, limit: int = 200) -> list[dict[str, Any]]:

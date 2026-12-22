@@ -79,3 +79,30 @@ def test_sign_in_draft_decide_and_verify(screen, session_factory):
     at = at.run()
     at = press(at, "Verify the chain")
     assert "Unbroken: 3 events" in words(at)
+
+
+@pytest.mark.req("R-054")
+def test_a_guest_gets_in_with_one_click_where_the_server_allows_it(
+    retriever,  # noqa: F811
+    app_session_factory,
+    monkeypatch,
+    screen,
+):
+    from clinscribe.api.app import Demo
+    from tests.integration.test_api import build
+
+    # an ordinary server offers no guest button
+    assert "Try it as a guest" not in [b.label for b in screen.run().button]
+
+    demo = build(retriever, app_session_factory, demo=Demo(drafts_per_visitor=1))
+    monkeypatch.setattr(ui_client, "http", demo)
+    at = AppTest.from_file(str(Path(ui_client.__file__).with_name("app.py")), default_timeout=30)
+    at = press(at.run(), "Try it as a guest")
+    assert not at.exception
+    assert any("1 drafts a day" in i.value for i in at.info)
+    at = press(at, "Draft the eligibility criteria")
+    assert "**LVEF <= 40%**" in words(at)
+    # the second draft is over this visitor's limit, and the screen says so
+    at.sidebar.radio[0].set_value("Draft")
+    at = press(at.run(), "Draft the eligibility criteria")
+    assert "1 drafts a day" in words(at)

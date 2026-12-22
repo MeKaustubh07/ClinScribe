@@ -39,6 +39,13 @@ class Settings(BaseSettings):
     # A Bedrock API key. Set it in .env (which is never committed), not here.
     bedrock_api_key: str | None = None
     aws_region: str = "ap-southeast-2"
+    # Which service the API server's model calls go to: "bedrock" or "anthropic" (the
+    # same two models through their maker's own API, with a key that does not expire).
+    # Evaluation commands always use Bedrock, so their results stay comparable.
+    llm_provider: str = "bedrock"
+    anthropic_api_key: str | None = None  # set it in .env, never here
+    anthropic_haiku_model_id: str = "claude-haiku-4-5"
+    anthropic_sonnet_model_id: str = "claude-sonnet-4-6"
     model_cache_dir: str = "data/models"
 
     # The API. The secret signs login tokens: set a long random value in .env. With no
@@ -50,6 +57,10 @@ class Settings(BaseSettings):
     # The database role the API works as: it can read and add rows, nothing else.
     api_db_role: str | None = "clinscribe_app"
     api_max_cost_usd: float = 1.0  # spending stop for one draft requested through the API
+    # Demo mode opens the service to guests without accounts, within these limits.
+    demo_mode: bool = False
+    demo_daily_usd: float = 2.0  # all guests together, per day
+    demo_drafts_per_visitor: int = 3
 
 
 def get_settings() -> Settings:

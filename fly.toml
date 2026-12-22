@@ -1,0 +1,23 @@
+# The public demo on Fly.io. The machine stops when nobody is using it and starts on
+# the next visit, so it costs money only while it runs.
+app = "clinscribe-demo"
+primary_region = "sin"
+
+[env]
+  CLINSCRIBE_DEMO_MODE = "true"
+  CLINSCRIBE_LLM_PROVIDER = "anthropic"
+  CLINSCRIBE_DEMO_DAILY_USD = "2.0"
+  CLINSCRIBE_DEMO_DRAFTS_PER_VISITOR = "3"
+  CLINSCRIBE_DRAFT_MODEL = "haiku"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+[[vm]]
+  memory = "2gb"
+  cpu_kind = "shared"
+  cpus = 1

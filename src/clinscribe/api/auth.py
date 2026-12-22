@@ -28,10 +28,23 @@ ROLES = ("author", "reviewer", "auditor")
 _N, _R, _P = 2**14, 8, 1  # scrypt cost settings: about 50 ms and 16 MB per check
 
 
+GUEST_PREFIX = "guest-"  # no configured user may have a name that starts like this
+
+
 @dataclass(frozen=True)
 class User:
     name: str
     roles: frozenset[str]
+
+    @property
+    def is_guest(self) -> bool:
+        return self.name.startswith(GUEST_PREFIX)
+
+
+def new_guest() -> User:
+    """A visitor with no account: a random name, and every role, but (enforced by the
+    service) only over drafts they made themselves."""
+    return User(f"{GUEST_PREFIX}{secrets.token_hex(4)}", frozenset(ROLES))
 
 
 def _b64(data: bytes) -> str:

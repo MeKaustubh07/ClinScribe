@@ -17,13 +17,36 @@ import streamlit as st
 from clinscribe.ui.client import ApiError, call
 
 NOTICE = "Draft for human review. Not for clinical use."
-EXAMPLE = {
-    "indication": "Chronic heart failure with reduced ejection fraction",
-    "phase": "PHASE3",
-    "intervention": "Drug X 10 mg once daily, added to standard therapy",
-    "population": "Adults with symptomatic chronic heart failure (NYHA class II to IV) and "
-    "reduced left ventricular ejection fraction, on stable guideline-directed therapy",
-    "primary_endpoint": "Time to cardiovascular death or first hospitalisation for heart failure",
+# Starting points for the form: three kinds of heart-failure trial the library covers.
+EXAMPLES = {
+    "Chronic heart failure, reduced ejection fraction (Phase 3)": {
+        "indication": "Chronic heart failure with reduced ejection fraction",
+        "phase": "PHASE3",
+        "intervention": "An oral SGLT2 inhibitor once daily, added to standard therapy",
+        "population": "Adults with symptomatic chronic heart failure and reduced left ventricular "
+        "ejection fraction who are on stable guideline-directed medical therapy.",
+        "primary_endpoint": "Time to first occurrence of cardiovascular death or hospitalisation "
+        "for heart failure",
+    },
+    "Chronic heart failure, preserved ejection fraction (Phase 3)": {
+        "indication": "Chronic heart failure with preserved ejection fraction",
+        "phase": "PHASE3",
+        "intervention": "An oral mineralocorticoid receptor antagonist once daily, added to "
+        "standard therapy",
+        "population": "Adults aged 50 years or older with symptomatic chronic heart failure, a "
+        "left ventricular ejection fraction of 45% or higher, and raised natriuretic peptides.",
+        "primary_endpoint": "Composite of cardiovascular death and total heart failure "
+        "hospitalisations",
+    },
+    "Acute decompensated heart failure (Phase 2)": {
+        "indication": "Acute decompensated heart failure",
+        "phase": "PHASE2",
+        "intervention": "An intravenous vasodilator infused for 48 hours, added to standard care",
+        "population": "Adults admitted to hospital with acute decompensated heart failure, "
+        "dyspnoea at rest and signs of congestion, with systolic blood pressure high enough to "
+        "tolerate a vasodilator.",
+        "primary_endpoint": "Change in dyspnoea from baseline to 24 hours",
+    },
 }
 VERDICT = {
     "supported": ("Passed every check", "green"),
@@ -71,6 +94,27 @@ def sign_in() -> None:
                 return
             st.session_state.update(token=found["token"], user=found["user"], roles=found["roles"])
             st.rerun()
+    try:
+        open_to_guests = call("GET", "/health").get("demo")
+    except ApiError:
+        open_to_guests = False
+    if open_to_guests:
+        st.divider()
+        st.markdown(
+            "**No account?** Try it as a guest: describe a heart-failure trial, get the criteria "
+            "with their sources and checks, and review them. A draft takes up to a minute."
+        )
+        if st.button("Try it as a guest"):
+            try:
+                found = call("POST", "/guest")
+            except ApiError as error:
+                st.error(str(error))
+                return
+            st.session_state.update(
+                token=found["token"], user=found["user"], roles=found["roles"],
+                guest_limit=found["limits"]["drafts_per_day"],
+            )  # fmt: skip
+            st.rerun()
 
 
 def new_draft() -> None:
@@ -79,12 +123,16 @@ def new_draft() -> None:
         "Describe the planned trial. The library holds heart-failure trials in Phase 2 and 3 "
         "only; anything else is refused, because there would be no precedent to cite."
     )
+    if limit := st.session_state.get("guest_limit"):
+        st.info(f"As a guest you can make {limit} drafts a day. Each takes up to a minute.")
+    start = EXAMPLES[st.selectbox("Start from an example", list(EXAMPLES))]
     with st.form("synopsis"):
-        indication = st.text_input("Indication", EXAMPLE["indication"])
-        phase = st.selectbox("Phase", ["PHASE3", "PHASE2"])
-        intervention = st.text_input("Intervention", EXAMPLE["intervention"])
-        population = st.text_area("Population", EXAMPLE["population"])
-        endpoint = st.text_input("Primary endpoint", EXAMPLE["primary_endpoint"])
+        indication = st.text_input("Indication", start["indication"])
+        phases = ["PHASE3", "PHASE2"]
+        phase = st.selectbox("Phase", phases, index=phases.index(start["phase"]))
+        intervention = st.text_input("Intervention", start["intervention"])
+        population = st.text_area("Population", start["population"])
+        endpoint = st.text_input("Primary endpoint", start["primary_endpoint"])
         go = st.form_submit_button("Draft the eligibility criteria", type="primary")
     if go:
         with st.spinner("Searching precedent trials, drafting each topic, checking every line…"):
@@ -109,7 +157,7 @@ def choose_draft() -> int | None:
     picked = left.selectbox(
         "Draft", list(labels), format_func=lambda d: labels[d],
         index=list(labels).index(current) if current in labels else None,  # type: ignore[arg-type]
-        placeholder="Choose a draft made here",
+        placeholder="Choose a draft",
     )  # fmt: skip
     typed = right.number_input("or open by number", min_value=0, value=0, step=1)
     chosen = int(typed) or picked or current

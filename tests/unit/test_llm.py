@@ -166,3 +166,55 @@ def test_the_model_alone_baseline_has_no_sources_and_the_same_scope_rule():
 
     outside = draft_bare(provider, MODEL, {**SYNOPSIS.model_dump(), "indication": "Psoriasis"})
     assert outside.status == "refused" and len(provider.calls) == 1  # refused without a call
+
+
+def _reply(blocks, stop_reason="tool_use"):
+    from types import SimpleNamespace as N
+
+    return N(content=blocks, stop_reason=stop_reason, usage=N(input_tokens=1000, output_tokens=200))
+
+
+def test_the_second_provider_forces_one_tool_and_reads_its_arguments():
+    from types import SimpleNamespace as N
+
+    from clinscribe.core.llm import AnthropicProvider
+
+    sent = {}
+
+    def create(**request):
+        sent.update(request)
+        return _reply([N(type="tool_use", input={"criteria": []})])
+
+    provider = AnthropicProvider(client=N(messages=N(create=create)))
+    result = provider.generate("system words", "user words", FacetDraft, MODEL)
+    assert result.data == {"criteria": []}
+    assert (result.input_tokens, result.output_tokens) == (1000, 200)
+    assert result.cost_usd == pytest.approx(MODEL.cost(1000, 200))
+    assert sent["model"] == MODEL.model_id and sent["system"] == "system words"
+    assert sent["messages"] == [{"role": "user", "content": "user words"}]
+    assert sent["tool_choice"] == {"type": "tool", "name": "record_result"}
+    assert sent["tools"][0]["input_schema"] == FacetDraft.model_json_schema()
+
+    # prose instead of the tool, a wrong shape, and a cut-off answer are all refused
+    for blocks, stop, message in [
+        ([N(type="text", text="Here you go")], "end_turn", "no structured result"),
+        ([N(type="tool_use", input={"criteria": [{"kind": "maybe"}]})], "tool_use", "criteria"),
+        ([N(type="tool_use", input={"criteria": []})], "max_tokens", "stopped early"),
+    ]:
+        client = N(messages=N(create=lambda blocks=blocks, stop=stop, **_: _reply(blocks, stop)))
+        with pytest.raises((ValueError, ValidationError), match=message):
+            AnthropicProvider(client=client).generate("s", "u", FacetDraft, MODEL)
+
+
+def test_settings_choose_the_provider_and_its_model_names():
+    from clinscribe.core.llm import AnthropicProvider, provider_and_models
+    from clinscribe.core.settings import Settings
+
+    chosen = Settings(llm_provider="anthropic", anthropic_api_key="not-a-real-key", _env_file=None)
+    provider, models = provider_and_models(chosen)
+    assert isinstance(provider, AnthropicProvider)
+    assert models["haiku"].model_id == "claude-haiku-4-5"
+    assert models["sonnet"].model_id == "claude-sonnet-4-6"
+    assert models["sonnet"].input_usd_per_million == 3.0
+    with pytest.raises(ValueError, match="bedrock or anthropic"):
+        provider_and_models(Settings(llm_provider="other", _env_file=None))

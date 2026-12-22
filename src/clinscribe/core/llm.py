@@ -216,6 +216,59 @@ class BedrockProvider:
         )  # fmt: skip
 
 
+class AnthropicProvider:
+    """The same models through their maker's own API, for where a Bedrock key will not
+    do: Bedrock API keys expire after hours or days, and a public demo cannot stop
+    working when one does.
+
+    Structured output is obtained the same way as on Bedrock: the schema is the
+    parameters of one tool, and the model is required to call it. Retries on rate
+    limits and server errors are the client library's; none are added here.
+    """
+
+    TOOL_NAME = "record_result"
+
+    def __init__(self, api_key: str | None = None, client: Any = None) -> None:
+        if client is None:
+            import anthropic  # imported here so tests need no account
+
+            client = anthropic.Anthropic(api_key=api_key) if api_key else anthropic.Anthropic()
+        self._client = client
+
+    def generate(
+        self, system: str, user: str, schema: type[BaseModel], config: ModelConfig
+    ) -> LLMResult:
+        begin = time.perf_counter()
+        response = self._client.messages.create(
+            model=config.model_id,
+            max_tokens=config.max_tokens,
+            temperature=config.temperature,
+            system=system,
+            messages=[{"role": "user", "content": user}],
+            tools=[
+                {
+                    "name": self.TOOL_NAME,
+                    "description": "Record the result in the required structure.",
+                    "input_schema": schema.model_json_schema(),
+                }
+            ],
+            tool_choice={"type": "tool", "name": self.TOOL_NAME},
+        )
+        latency_ms = (time.perf_counter() - begin) * 1000
+        if response.stop_reason in ("max_tokens", "refusal"):
+            # a cut-off answer can be valid-looking and incomplete; do not use it
+            raise ValueError(f"the model stopped early ({response.stop_reason})")
+        arguments = next((b.input for b in response.content if b.type == "tool_use"), None)
+        if arguments is None:
+            raise ValueError(f"the model returned no structured result: {response.content!r:.300}")
+        data = schema.model_validate(arguments).model_dump()
+        used_in, used_out = response.usage.input_tokens, response.usage.output_tokens
+        return LLMResult(
+            data=data, input_tokens=used_in, output_tokens=used_out, latency_ms=latency_ms,
+            model_id=config.model_id, cost_usd=config.cost(used_in, used_out),
+        )  # fmt: skip
+
+
 class CachingProvider:
     """Remembers answers, keyed by a hash of everything that determines them.
 
@@ -262,3 +315,21 @@ class CachingProvider:
                 .on_conflict_do_nothing()  # two threads asked the same thing at once
             )  # fmt: skip
         return result
+
+
+def provider_and_models(settings: Any) -> tuple[LLMProvider, dict[str, ModelConfig]]:
+    """The provider named in settings, and the two models as that provider calls them.
+    The prices are the same on both; the model names are not."""
+    if settings.llm_provider == "anthropic":
+        provider: LLMProvider = AnthropicProvider(settings.anthropic_api_key)
+        ids = {
+            "haiku": settings.anthropic_haiku_model_id,
+            "sonnet": settings.anthropic_sonnet_model_id,
+        }
+    elif settings.llm_provider == "bedrock":
+        provider = BedrockProvider(settings.aws_region, settings.bedrock_api_key)
+        ids = {"haiku": settings.haiku_model_id, "sonnet": settings.sonnet_model_id}
+    else:
+        raise ValueError("llm_provider must be bedrock or anthropic")
+    prices = {"haiku": settings.haiku_prices, "sonnet": settings.sonnet_prices}
+    return provider, {name: ModelConfig(name, ids[name], *prices[name]) for name in ids}

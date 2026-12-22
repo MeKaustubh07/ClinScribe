@@ -35,3 +35,9 @@ For the last gap, each export quotes the number and hash of the event that recor
 - Event details may not contain fractions: the database can return `1.50` as `1.5`, which would make an honest row fail verification. They are written as text.
 - Differences from the plan: IDs are integers, not UUIDs, as everywhere else in the schema; there is no per-claim `CLAIM_VERIFIED` event, since the gate's result is already stored with each claim and summarised in `DRAFT_CREATED`; `review_status` is computed, not stored.
 - Not done here: rate limiting on login; an external anchor for the chain head beyond exports; a user table. The first two belong with deployment.
+
+## Addendum: guests
+
+A demo server (`CLINSCRIBE_DEMO_MODE=true`) gives a visitor without an account a token under a random name that starts with `guest-`. A guest holds every role, and the service narrows each one to drafts that guest made: they cannot open, decide on, export or read the audit events of anyone else's draft. Example drafts, made by the user `example`, can be read by any guest and changed by none. Their decisions go into the same audit trail as everyone's, under their guest name, so the chain has no second class of event.
+
+Two limits bound the cost: drafts per visitor per day, and dollars for all guests per day. The first is a courtesy, since a visitor can come back under a new name. The second is the real stop. Both are checked before any model is called. No configured user may have a name beginning `guest-`.

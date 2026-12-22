@@ -1,0 +1,8 @@
+{
+  "indication": "Chronic heart failure with preserved ejection fraction",
+  "phase": "PHASE3",
+  "intervention": "An oral mineralocorticoid receptor antagonist once daily, added to standard therapy",
+  "intervention_type": "DRUG",
+  "population": "Adults aged 50 years or older with symptomatic chronic heart failure, a left ventricular ejection fraction of 45% or higher, and raised natriuretic peptides.",
+  "primary_endpoint": "Composite of cardiovascular death and total heart failure hospitalisations"
+}

@@ -1,0 +1,8 @@
+{
+  "indication": "Acute decompensated heart failure",
+  "phase": "PHASE2",
+  "intervention": "An intravenous vasodilator infused for 48 hours, added to standard care",
+  "intervention_type": "DRUG",
+  "population": "Adults admitted to hospital with acute decompensated heart failure, dyspnoea at rest and signs of congestion, with systolic blood pressure high enough to tolerate a vasodilator.",
+  "primary_endpoint": "Change in dyspnoea from baseline to 24 hours"
+}

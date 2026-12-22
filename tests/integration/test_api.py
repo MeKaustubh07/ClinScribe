@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from clinscribe.api.app import create_app
+from clinscribe.api.app import Demo, create_app
 from clinscribe.api.auth import hash_password
 from clinscribe.core.llm import FakeProvider
 from clinscribe.review.decisions import ReviewService
@@ -33,8 +33,7 @@ USERS = {
 }  # fmt: skip
 
 
-@pytest.fixture
-def client(retriever, app_session_factory):  # noqa: F811
+def build(retriever, app_session_factory, **extra):  # noqa: F811
     drafted = FakeProvider(
         lambda *_: {
             "criteria": [
@@ -51,9 +50,15 @@ def client(retriever, app_session_factory):  # noqa: F811
 
     app = create_app(
         app_session_factory, secret=SECRET, users=USERS, drafter=drafter,
-        review=ReviewService(app_session_factory),
+        review=ReviewService(app_session_factory), **extra,
     )  # fmt: skip
+    app.state.drafter = drafter
     return TestClient(app)
+
+
+@pytest.fixture
+def client(retriever, app_session_factory):  # noqa: F811
+    return build(retriever, app_session_factory)
 
 
 def sign_in(client, name):
@@ -72,7 +77,8 @@ def events(session_factory):
 
 @pytest.mark.req("R-053")
 def test_nothing_without_signing_in_and_nothing_beyond_ones_role(client):
-    assert client.get("/health").json() == {"status": "ok"}
+    assert client.get("/health").json() == {"status": "ok", "demo": False}
+    assert client.post("/guest").status_code == 404  # not a demo server: no guests
     assert client.get("/health").headers["X-ClinScribe-Notice"].endswith("Not for clinical use.")
     for method, path in [("get", "/drafts"), ("get", "/drafts/1"), ("get", "/audit"),
                          ("post", "/drafts"), ("post", "/claims/1/decision")]:  # fmt: skip
@@ -226,6 +232,86 @@ def test_a_reviewer_can_see_the_thresholds_the_drafter_chose_from(client, sessio
         ("inclusion", "lvef <= 40 %", 2)
     ]
     assert rows[0]["text"] == "LVEF <= 40%" and rows[0]["nct_id"].startswith("NCT")
+
+
+def as_guest(client):
+    response = client.post("/guest")
+    assert response.status_code == 200 and response.json()["user"].startswith("guest-")
+    return {"Authorization": f"Bearer {response.json()['token']}"}
+
+
+@pytest.mark.req("R-054")
+def test_a_guest_works_only_on_their_own_drafts_and_within_the_limits(
+    retriever,  # noqa: F811
+    app_session_factory,
+):
+    demo = build(retriever, app_session_factory, demo=Demo(daily_usd=5.0, drafts_per_visitor=2))
+    assert demo.get("/health").json()["demo"] is True
+    example_id = demo.app.state.drafter(SYNOPSIS, "example").draft_id
+    staff_id = demo.post("/drafts", json=SYNOPSIS, headers=sign_in(demo, "a.author")).json()[
+        "draft_id"
+    ]
+    one, two = as_guest(demo), as_guest(demo)
+
+    mine = demo.post("/drafts", json=SYNOPSIS, headers=one)
+    assert mine.status_code == 201 and mine.json()["created_by"].startswith("guest-")
+    mine_id = mine.json()["draft_id"]
+    claim_id = mine.json()["claims"][0]["claim_id"]
+    # a guest sees their own drafts and the examples, and nothing else exists for them
+    assert {d["draft_id"] for d in demo.get("/drafts", headers=one).json()} == {mine_id, example_id}
+    assert {d["draft_id"] for d in demo.get("/drafts", headers=two).json()} == {example_id}
+    for path in (f"/drafts/{mine_id}", f"/drafts/{mine_id}/options", f"/drafts/{staff_id}"):
+        assert demo.get(path, headers=two).status_code == 403
+    # an example can be read by any guest, and changed by none
+    assert demo.get(f"/drafts/{example_id}", headers=two).status_code == 200
+    example_claim = demo.get(f"/drafts/{example_id}", headers=two).json()["claims"][0]["claim_id"]
+    accept = {"decision": "accept_generated"}
+    assert (
+        demo.post(f"/claims/{example_claim}/decision", json=accept, headers=two).status_code == 403
+    )
+    assert demo.post(f"/drafts/{example_id}/export", headers=two).status_code == 403
+    assert demo.post(f"/claims/{claim_id}/decision", json=accept, headers=two).status_code == 403
+    # their own draft they review, export and audit like anyone
+    assert demo.post(f"/claims/{claim_id}/decision", json=accept, headers=one).status_code == 201
+    assert demo.post(f"/drafts/{mine_id}/export", headers=one).status_code == 201
+    assert demo.get("/audit", headers=one).status_code == 403  # not the whole trail
+    assert demo.get("/audit", params={"draft_id": staff_id}, headers=one).status_code == 403
+    trail = demo.get("/audit", params={"draft_id": mine_id}, headers=one).json()
+    assert [e["action"] for e in trail] == ["DRAFT_CREATED", "CLAIM_ACCEPTED", "DRAFT_EXPORTED"]
+    assert all(e["actor"] == mine.json()["created_by"] for e in trail)
+    assert demo.get("/audit/verify", headers=one).json()["ok"]
+
+    # two drafts a day for this visitor; the other visitor is not affected
+    assert demo.post("/drafts", json=SYNOPSIS, headers=one).status_code == 201
+    third = demo.post("/drafts", json=SYNOPSIS, headers=one)
+    assert third.status_code == 429 and "2 drafts a day" in third.json()["detail"]
+    assert demo.post("/drafts", json=SYNOPSIS, headers=two).status_code == 201
+    # signed-in staff are not guests and are not limited
+    for _ in range(3):
+        assert (
+            demo.post("/drafts", json=SYNOPSIS, headers=sign_in(demo, "a.author")).status_code
+            == 201
+        )
+
+
+@pytest.mark.req("R-054")
+def test_guest_drafting_stops_when_the_days_budget_is_spent(retriever, app_session_factory):  # noqa: F811
+    spent = build(retriever, app_session_factory, demo=Demo(daily_usd=0.0, drafts_per_visitor=5))
+    refused = spent.post("/drafts", json=SYNOPSIS, headers=as_guest(spent))
+    assert (
+        refused.status_code == 429
+        and "budget for guest drafts is used up" in refused.json()["detail"]
+    )
+    # staff can still draft, and nobody may sign up as a name that looks like a guest
+    assert (
+        spent.post("/drafts", json=SYNOPSIS, headers=sign_in(spent, "a.author")).status_code == 201
+    )
+    with pytest.raises(ValueError, match="must not start with"):
+        create_app(
+            app_session_factory,
+            secret=SECRET,
+            users={"guest-me": {"roles": [], "password_hash": "x"}},
+        )
 
 
 def test_the_service_does_not_start_with_a_short_secret(app_session_factory):

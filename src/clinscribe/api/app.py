@@ -1,6 +1,7 @@
 """The HTTP service: the only way a screen reaches drafting, review and the audit trail.
 
     POST /login                     name and password in, a signed token out
+    POST /guest                     demo mode only: a token for a visitor with no account
     POST /drafts                    author: draft a section from a trial description
     GET  /drafts                    any signed-in user: drafts made through the API
     GET  /drafts/{id}               the draft as it stands: claims, sources, decisions
@@ -17,6 +18,7 @@ the command line). It holds no state of its own between requests.
 """
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
@@ -25,7 +27,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
-from clinscribe.api.auth import User, make_token, read_token, verify_password
+from clinscribe.api.auth import (
+    GUEST_PREFIX,
+    User,
+    make_token,
+    new_guest,
+    read_token,
+    verify_password,
+)
 from clinscribe.generation.schemas import DraftResult, Synopsis
 from clinscribe.generation.thresholds import FACET_VARIABLES, ThresholdTable
 from clinscribe.retrieval.types import RetrievalFilters
@@ -33,6 +42,20 @@ from clinscribe.review import audit, views
 from clinscribe.review.decisions import NotFound, ReviewError, ReviewService
 
 Drafter = Callable[[Synopsis, str], DraftResult]  # (trial description, who asked) -> draft
+
+
+@dataclass(frozen=True)
+class Demo:
+    """Opening the service to visitors without accounts. A guest may draft, review and
+    read the audit trail, but only for drafts they made; the example drafts they may
+    only read. Two limits keep a public site from running up a bill: a number of
+    drafts per visitor per day, and a total for all guests per day. A visitor can come
+    back under a new name, so it is the total that bounds the cost."""
+
+    daily_usd: float = 2.0
+    drafts_per_visitor: int = 3
+    example_author: str = "example"
+    token_minutes: int = 120
 
 
 class LoginIn(BaseModel):
@@ -57,9 +80,12 @@ def create_app(
     review: ReviewService | None = None,
     drafter: Drafter | None = None,
     token_minutes: int = 480,
+    demo: Demo | None = None,
 ) -> FastAPI:
     if len(secret) < 32:
         raise ValueError("the API secret must be at least 32 characters")
+    if any(name.startswith(GUEST_PREFIX) for name in users):
+        raise ValueError(f"a user's name must not start with {GUEST_PREFIX!r}")
     review = review or ReviewService(session_factory)
     app = FastAPI(title="ClinScribe", description=views.NOTICE, version="0.1.0")
 
@@ -92,11 +118,38 @@ def create_app(
 
         return check
 
+    def may_read(user: User, draft_id: int) -> None:
+        """A guest reads their own drafts and the examples; anyone else, any draft."""
+        if not user.is_guest:
+            return
+        with session_factory() as session:
+            author = views.draft_author(session, draft_id)
+        if author != user.name and not (demo and author == demo.example_author):
+            raise HTTPException(403, "a guest can open only their own drafts and the examples")
+
+    def may_change(user: User, draft_id: int) -> None:
+        if not user.is_guest:
+            return
+        with session_factory() as session:
+            if views.draft_author(session, draft_id) != user.name:
+                raise HTTPException(403, "a guest can decide on and export only their own drafts")
+
     @app.get("/health")
-    def health() -> dict[str, str]:
+    def health() -> dict[str, Any]:
         with session_factory() as session:
             session.execute(text("SELECT 1"))
-        return {"status": "ok"}
+        return {"status": "ok", "demo": demo is not None}
+
+    @app.post("/guest")
+    def guest() -> dict[str, Any]:
+        if demo is None:
+            raise HTTPException(404, "this server does not take guests")
+        user = new_guest()
+        return {
+            "token": make_token(secret, user, demo.token_minutes * 60),
+            "user": user.name, "roles": sorted(user.roles),
+            "limits": {"drafts_per_day": demo.drafts_per_visitor},
+        }  # fmt: skip
 
     @app.post("/login")
     def login(body: LoginIn) -> dict[str, Any]:
@@ -118,6 +171,19 @@ def create_app(
     ) -> dict[str, Any]:
         if drafter is None:
             raise HTTPException(503, "drafting is not configured on this server")
+        if user.is_guest and demo is not None:
+            with session_factory() as session:
+                spent, mine = views.guest_usage_today(session, user.name)
+            if mine >= demo.drafts_per_visitor:
+                raise HTTPException(
+                    429, f"a guest can make {demo.drafts_per_visitor} drafts a day; "
+                    "the example drafts are still open to read",
+                )  # fmt: skip
+            if spent >= demo.daily_usd:
+                raise HTTPException(
+                    429, "today's budget for guest drafts is used up; the example drafts "
+                    "are still open to read, and new drafts are possible again tomorrow",
+                )  # fmt: skip
         result = drafter(synopsis, user.name)
         if result.draft_id is None:
             raise HTTPException(502, {"status": result.status, "refusals": result.refusals})
@@ -125,12 +191,14 @@ def create_app(
             return views.draft_view(session, result.draft_id)
 
     @app.get("/drafts")
-    def drafts(_: Annotated[User, Depends(signed_in)]) -> list[dict[str, Any]]:
+    def drafts(user: Annotated[User, Depends(signed_in)]) -> list[dict[str, Any]]:
+        authors = (user.name, demo.example_author if demo else user.name) if user.is_guest else None
         with session_factory() as session:
-            return views.list_drafts(session)
+            return views.list_drafts(session, authors=authors)
 
     @app.get("/drafts/{draft_id}")
-    def draft(draft_id: int, _: Annotated[User, Depends(signed_in)]) -> dict[str, Any]:
+    def draft(draft_id: int, user: Annotated[User, Depends(signed_in)]) -> dict[str, Any]:
+        may_read(user, draft_id)
         with session_factory() as session:
             return views.draft_view(session, draft_id)
 
@@ -138,6 +206,8 @@ def create_app(
     def decide(
         claim_id: int, body: DecisionIn, user: Annotated[User, Depends(needs("reviewer"))]
     ) -> dict[str, Any]:
+        with session_factory() as session:
+            may_change(user, views.claim_draft_id(session, claim_id))
         done = review.decide(
             claim_id, decision=body.decision, actor=user.name, cause=body.cause,
             final_text=body.final_text, reason=body.reason,
@@ -149,13 +219,15 @@ def create_app(
 
     @app.post("/drafts/{draft_id}/export", status_code=201)
     def export(draft_id: int, user: Annotated[User, Depends(needs("reviewer"))]) -> dict[str, Any]:
+        may_change(user, draft_id)
         return views.export(session_factory, draft_id, user.name)
 
     @app.get("/drafts/{draft_id}/options")
-    def options(draft_id: int, _: Annotated[User, Depends(signed_in)]) -> dict[str, Any]:
+    def options(draft_id: int, user: Annotated[User, Depends(signed_in)]) -> dict[str, Any]:
         """For each topic of this draft that carries a number: the thresholds earlier
         trials set, and how many unrelated groups of trials used each. The drafter picked
         one; the reviewer should see what it picked from."""
+        may_read(user, draft_id)
         with session_factory() as session:
             view = views.draft_view(session, draft_id)
         phase = (view["synopsis"] or {}).get("phase")
@@ -175,8 +247,12 @@ def create_app(
 
     @app.get("/audit")
     def audit_events(
-        _: Annotated[User, Depends(needs("auditor"))], draft_id: int | None = None
+        user: Annotated[User, Depends(needs("auditor"))], draft_id: int | None = None
     ) -> list[dict[str, Any]]:
+        if user.is_guest:
+            if draft_id is None:
+                raise HTTPException(403, "a guest reads the audit trail one draft at a time")
+            may_read(user, draft_id)
         with session_factory() as session:
             return views.events(session, draft_id)
 
