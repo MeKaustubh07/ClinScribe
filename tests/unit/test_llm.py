@@ -193,6 +193,14 @@ def test_the_second_provider_forces_one_tool_and_reads_its_arguments():
     assert sent["model"] == MODEL.model_id and sent["system"] == "system words"
     assert sent["messages"] == [{"role": "user", "content": "user words"}]
     assert sent["tool_choice"] == {"type": "tool", "name": "record_result"}
+    assert sent["extra_body"] == {"temperature": 0.0}
+    # a stand-in accepts any argument; the real library must accept these ones
+    import inspect
+
+    import anthropic
+
+    real = inspect.signature(anthropic.Anthropic(api_key="unused").messages.create)
+    assert set(sent) <= set(real.parameters)
     assert sent["tools"][0]["input_schema"] == FacetDraft.model_json_schema()
 
     # prose instead of the tool, a wrong shape, and a cut-off answer are all refused

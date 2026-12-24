@@ -24,8 +24,9 @@ class ApiError(Exception):
 def _client() -> httpx.Client:
     global http
     if http is None:
-        # drafting searches, calls a model for each topic and checks every claim
-        http = httpx.Client(base_url=API_URL, timeout=180.0)
+        # drafting searches, calls a model for each topic and checks every claim: 151 s
+        # measured with a hosted database, so leave a wide margin
+        http = httpx.Client(base_url=API_URL, timeout=600.0)
     return http
 
 

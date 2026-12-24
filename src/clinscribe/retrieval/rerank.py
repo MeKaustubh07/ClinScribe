@@ -30,7 +30,10 @@ class LocalReranker:
         self._engine = TextCrossEncoder(model, cache_dir=cache_dir)
 
     def scores(self, query: str, texts: list[str]) -> list[float]:
-        return [float(score) for score in self._engine.rerank(query, texts)]
+        # Eight at a time instead of the library's 64: the scores order the passages the
+        # same way (checked on all 24 topics) and peak memory halves, 908 to 478 MB,
+        # which is the difference between fitting on a small free host and not.
+        return [float(score) for score in self._engine.rerank(query, texts, batch_size=8)]
 
 
 class OverlapReranker:

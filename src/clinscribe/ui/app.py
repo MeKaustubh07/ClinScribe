@@ -102,7 +102,7 @@ def sign_in() -> None:
         st.divider()
         st.markdown(
             "**No account?** Try it as a guest: describe a heart-failure trial, get the criteria "
-            "with their sources and checks, and review them. A draft takes up to a minute."
+            "with their sources and checks, and review them. A draft takes two to three minutes."
         )
         if st.button("Try it as a guest"):
             try:
@@ -124,7 +124,7 @@ def new_draft() -> None:
         "only; anything else is refused, because there would be no precedent to cite."
     )
     if limit := st.session_state.get("guest_limit"):
-        st.info(f"As a guest you can make {limit} drafts a day. Each takes up to a minute.")
+        st.info(f"As a guest you can make {limit} drafts a day. Each takes two to three minutes.")
     start = EXAMPLES[st.selectbox("Start from an example", list(EXAMPLES))]
     with st.form("synopsis"):
         indication = st.text_input("Indication", start["indication"])
@@ -195,7 +195,7 @@ def show_claim(claim: dict, options: dict, can_decide: bool) -> None:
                          "Unrelated trial groups": r["families"], "Example": r["passage_id"]}
                         for r in rows
                     ],
-                    hide_index=True, use_container_width=True,
+                    hide_index=True, width="stretch",
                 )  # fmt: skip
         if claim["decided_by"]:
             why = f" Reason: {claim['decision_reason']}" if claim["decision_reason"] else ""
@@ -318,7 +318,15 @@ def audit_trail() -> None:
             st.success(f"Unbroken: {result['events']} events. Head {result['head'][:24]}…")
         elif result:
             st.error(f"Broken at event {result['broken_at']}: {result['problem']}")
-    only = st.number_input("Only this draft (0 for all)", min_value=0, value=0, step=1)
+    if "guest_limit" in st.session_state:
+        # a guest may read the events of their own drafts and the examples, one at a time
+        drafts = [d["draft_id"] for d in api("GET", "/drafts") or []]
+        if not drafts:
+            st.info("Your drafts and decisions will be listed here once you make a draft.")
+            return
+        only = st.selectbox("Draft", drafts)
+    else:
+        only = st.number_input("Only this draft (0 for all)", min_value=0, value=0, step=1)
     events = api("GET", "/audit", params={"draft_id": int(only)} if only else None) or []
     st.dataframe(
         [
@@ -328,7 +336,7 @@ def audit_trail() -> None:
              "After": e["text_after"], "Hash": e["row_hash"][:12]}
             for e in events
         ],
-        hide_index=True, use_container_width=True,
+        hide_index=True, width="stretch",
     )  # fmt: skip
 
 
@@ -357,4 +365,7 @@ def main() -> None:
     views[choice]()
 
 
-main()
+# `streamlit run` executes this file as the main program. The single-process demo
+# imports it instead and calls main() itself, after starting the API beside it.
+if __name__ == "__main__":
+    main()

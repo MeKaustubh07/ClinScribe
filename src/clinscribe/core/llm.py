@@ -242,7 +242,7 @@ class AnthropicProvider:
         response = self._client.messages.create(
             model=config.model_id,
             max_tokens=config.max_tokens,
-            temperature=config.temperature,
+            extra_body={"temperature": config.temperature},  # no named argument for it since 1.0
             system=system,
             messages=[{"role": "user", "content": user}],
             tools=[

@@ -10,3 +10,5 @@ dist/
 # data is fetched, never committed (protocol PDFs may be under sponsor copyright)
 data/
 cdk.out/
+.neon
+node_modules/

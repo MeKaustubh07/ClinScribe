@@ -99,6 +99,12 @@ def test_a_guest_gets_in_with_one_click_where_the_server_allows_it(
     at = AppTest.from_file(str(Path(ui_client.__file__).with_name("app.py")), default_timeout=30)
     at = press(at.run(), "Try it as a guest")
     assert not at.exception
+    # before a guest has a draft, the audit view says so instead of showing a refusal
+    at.sidebar.radio[0].set_value("Audit trail")
+    at = at.run()
+    assert not at.error and any("once you make a draft" in i.value for i in at.info)
+    at.sidebar.radio[0].set_value("Draft")
+    at = at.run()
     assert any("1 drafts a day" in i.value for i in at.info)
     at = press(at, "Draft the eligibility criteria")
     assert "**LVEF <= 40%**" in words(at)
@@ -106,3 +112,6 @@ def test_a_guest_gets_in_with_one_click_where_the_server_allows_it(
     at.sidebar.radio[0].set_value("Draft")
     at = press(at.run(), "Draft the eligibility criteria")
     assert "1 drafts a day" in words(at)
+    at.sidebar.radio[0].set_value("Audit trail")
+    at = at.run()
+    assert not at.error and len(at.dataframe[0].value) == 1  # the event for their draft

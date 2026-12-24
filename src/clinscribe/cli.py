@@ -476,83 +476,20 @@ def api_user(
 def serve(
     host: str = typer.Option("127.0.0.1"),
     port: int = typer.Option(8000),
-    model: str = typer.Option("haiku", help="drafting model: haiku or sonnet"),
+    model: str = typer.Option("", help="drafting model: haiku or sonnet (default: from settings)"),
 ) -> None:
     """Run the API. Needs CLINSCRIBE_API_SECRET and at least one user in .env."""
-    import threading
-    from dataclasses import replace
-
     import uvicorn
 
-    from clinscribe.api.app import Demo, create_app
-    from clinscribe.core.llm import CachingProvider, provider_and_models
-    from clinscribe.generation.schemas import DraftResult, Synopsis
-    from clinscribe.generation.thresholds import ThresholdTable
-    from clinscribe.generation.workflow import DraftingWorkflow
-    from clinscribe.retrieval.dense import DenseSearch
-    from clinscribe.retrieval.hybrid import HybridRetriever
-    from clinscribe.retrieval.keyword import BM25Keyword
-    from clinscribe.retrieval.rerank import LocalReranker
-    from clinscribe.review.decisions import ReviewService
-    from clinscribe.verification.gate import Verifier
+    from clinscribe.api.build import NotConfigured, build_service
 
-    settings = get_settings()
-    if not settings.api_secret:
-        typer.echo("Set CLINSCRIBE_API_SECRET in .env (32 or more random characters).", err=True)
-        raise typer.Exit(code=2)
-    if not settings.api_users and not settings.demo_mode:
-        typer.echo("No users: make one with `clinscribe api-user NAME --roles ...`.", err=True)
-        raise typer.Exit(code=2)
-    if model not in ("haiku", "sonnet"):
-        raise typer.BadParameter("model must be haiku or sonnet")
-    # every query the service makes runs as the restricted role
-    factory = make_session_factory(role=settings.api_db_role or None)
-    drafter = None
-    verifier = Verifier(None)
-    has_key = (
-        settings.anthropic_api_key if settings.llm_provider == "anthropic"
-        else settings.bedrock_api_key
-    )  # fmt: skip
-    if has_key:
-        provider, models = provider_and_models(settings)
-        llm = CachingProvider(provider, factory)
-        verifier = Verifier(llm, replace(models["haiku"], max_tokens=500))
-        embedder = get_embedder(settings)
-        keyword_leg = BM25Keyword(factory)
-        drafting_model = models[model]
-        flow = DraftingWorkflow(
-            retriever=HybridRetriever(
-                factory, keyword_leg, DenseSearch(factory, embedder),
-                reranker=LocalReranker(settings.local_rerank_model, settings.model_cache_dir),
-            ),
-            provider=llm, model=drafting_model, verifier=verifier, embedder=embedder,
-            retrieval_config={"keyword": keyword_leg.name, "embedding_model": embedder.model,
-                              "provider": settings.llm_provider},
-            threshold_table=ThresholdTable(factory),
-        )  # fmt: skip
-        one_at_a_time = threading.Lock()  # a workflow object keeps one draft's running cost
-
-        def drafter(synopsis: Synopsis, actor: str) -> DraftResult:
-            with one_at_a_time:
-                return flow.run(
-                    synopsis, max_cost_usd=settings.api_max_cost_usd, save_to=factory, actor=actor
-                )
-    else:
-        typer.echo(
-            f"No key for {settings.llm_provider}: existing drafts can be reviewed, "
-            "new ones cannot be made.", err=True,
-        )  # fmt: skip
-    api = create_app(
-        factory, secret=settings.api_secret, users=settings.api_users, drafter=drafter,
-        review=ReviewService(factory, verifier), token_minutes=settings.api_token_minutes,
-        demo=Demo(settings.demo_daily_usd, settings.demo_drafts_per_visitor)
-        if settings.demo_mode else None,
-    )  # fmt: skip
-    if settings.demo_mode:
-        typer.echo(
-            f"Demo mode: guests may draft, up to {settings.demo_drafts_per_visitor} each and "
-            f"${settings.demo_daily_usd:.2f} a day in total.", err=True,
-        )  # fmt: skip
+    try:
+        api = build_service(
+            get_settings(), model or None, log=lambda line: typer.echo(line, err=True)
+        )
+    except NotConfigured as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=2) from error
     uvicorn.run(api, host=host, port=port)
 
 

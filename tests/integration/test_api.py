@@ -314,6 +314,21 @@ def test_guest_drafting_stops_when_the_days_budget_is_spent(retriever, app_sessi
         )
 
 
+def test_a_model_that_never_answers_is_reported_as_such(retriever, app_session_factory):  # noqa: F811
+    def broken(*_):
+        raise RuntimeError("AccessDenied: key not valid")
+
+    flow = gated(retriever, FakeProvider(broken), _judge("entails"))
+    app = create_app(
+        app_session_factory, secret=SECRET, users=USERS,
+        drafter=lambda synopsis, actor: flow.run(synopsis, save_to=app_session_factory, actor=actor),
+    )  # fmt: skip
+    client = TestClient(app)
+    answer = client.post("/drafts", json=SYNOPSIS, headers=sign_in(client, "a.author"))
+    assert answer.status_code == 502 and "model service did not answer" in answer.json()["detail"]
+    assert events(app_session_factory) == []
+
+
 def test_the_service_does_not_start_with_a_short_secret(app_session_factory):
     with pytest.raises(ValueError, match="at least 32"):
         create_app(app_session_factory, secret="short", users={})

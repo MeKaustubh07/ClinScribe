@@ -186,7 +186,12 @@ def create_app(
                 )  # fmt: skip
         result = drafter(synopsis, user.name)
         if result.draft_id is None:
-            raise HTTPException(502, {"status": result.status, "refusals": result.refusals})
+            # nothing was saved because no model call succeeded: a fault of the service
+            # (a bad or expired key, most likely), not a finding about the trial
+            raise HTTPException(
+                502, "the model service did not answer, so nothing was drafted; "
+                "the server's model key may be missing or expired",
+            )  # fmt: skip
         with session_factory() as session:
             return views.draft_view(session, result.draft_id)
 

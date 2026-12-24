@@ -8,7 +8,7 @@ primary_region = "sin"
   CLINSCRIBE_LLM_PROVIDER = "anthropic"
   CLINSCRIBE_DEMO_DAILY_USD = "2.0"
   CLINSCRIBE_DEMO_DRAFTS_PER_VISITOR = "3"
-  CLINSCRIBE_DRAFT_MODEL = "haiku"
+  CLINSCRIBE_API_DRAFT_MODEL = "haiku"
 
 [http_service]
   internal_port = 8080

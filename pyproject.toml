@@ -20,13 +20,19 @@ dependencies = [
     "fastapi>=0.115",
     "uvicorn>=0.30",
     "streamlit>=1.40",
-    "anthropic>=1.0",
+    # below 2: from 2.0 the API version it sends refuses `temperature`, and every
+    # measurement here was made at temperature 0
+    "anthropic>=1.0,<2",
+    "fastembed>=0.9",
 ]
 
 [project.scripts]
 clinscribe = "clinscribe.cli:app"
 
 [project.optional-dependencies]
+# Kept so that older commands (`uv sync --extra local`) still work. The local
+# embedding and reranking library is now a core dependency: the demo host installs
+# from uv.lock without extras, and the app cannot search without it.
 local = [
     "fastembed>=0.9",
 ]

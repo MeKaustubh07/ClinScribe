@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,6 +13,16 @@ class Settings(BaseSettings):
     test_database_url: str = (
         "postgresql+psycopg://clinscribe:clinscribe@localhost:5432/clinscribe_test"
     )
+
+    @field_validator("database_url", "test_database_url")
+    @classmethod
+    def _name_the_driver(cls, url: str) -> str:
+        """Hosted databases hand out addresses as postgresql:// or postgres://. SQLAlchemy
+        would take that to mean a driver this project does not install."""
+        for plain in ("postgresql://", "postgres://"):
+            if url.startswith(plain):
+                return "postgresql+psycopg://" + url.removeprefix(plain)
+        return url
 
     registry_base_url: str = "https://clinicaltrials.gov/api/v2"
     registry_user_agent: str = "clinscribe-ingest/0.1"
@@ -57,6 +68,8 @@ class Settings(BaseSettings):
     # The database role the API works as: it can read and add rows, nothing else.
     api_db_role: str | None = "clinscribe_app"
     api_max_cost_usd: float = 1.0  # spending stop for one draft requested through the API
+    api_draft_model: str = "haiku"  # haiku or sonnet
+    api_rerank: bool = True  # false saves memory on a small host, at some cost in search
     # Demo mode opens the service to guests without accounts, within these limits.
     demo_mode: bool = False
     demo_daily_usd: float = 2.0  # all guests together, per day
