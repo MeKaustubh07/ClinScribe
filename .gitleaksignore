@@ -1,0 +1,2 @@
+# The made-up API secret the tests sign tokens with. Not used anywhere else.
+1c779136db633d97dbe0268c12134e82904fe038:tests/integration/test_api.py:generic-api-key:25
