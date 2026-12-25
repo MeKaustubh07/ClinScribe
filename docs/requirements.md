@@ -41,7 +41,7 @@ Status is `implemented` (code and tests exist) or `planned` (with the week it is
 | R-053 | Drafting, review, export and the audit trail are reached only through an authenticated API in which each action needs a role; the service works as a database role that can read and add rows and cannot change or delete any. | implemented |
 | R-054 | In demo mode a visitor without an account may draft, review and audit only drafts they made, may read the example drafts, and is stopped by a per-visitor and a total daily limit. | implemented |
 | R-051 | Every request is traced with per-step latency, token counts and cost. | planned (week 6) |
-| R-052 | CI blocks a change that regresses a gated metric beyond its tolerance. | planned (week 6) |
+| R-052 | CI blocks a change that makes a gated measurement worse, and a prompt changed since it was last measured. | implemented |
 | R-060 | A red-team suite reports attack success rate before and after mitigations. | planned (week 7) |
 | R-061 | Infrastructure is defined in code with least-privilege roles and a budget alarm. | planned (week 7) |
 | R-070 | Every screen and document states that the system is not for clinical use. | implemented |

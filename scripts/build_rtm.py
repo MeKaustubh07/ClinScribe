@@ -41,6 +41,7 @@ IMPLEMENTED_IN = {
     "R-030": "verification/checks.py, verification/entailment.py, verification/gate.py",
     "R-031": "verification/checks.py, review/decisions.py",
     "R-050": "review/audit.py, review/decisions.py, migrations/versions/0005_audit_trail.py",
+    "R-052": "evaluation/quality.py, scripts/quality_gate.py, eval/baselines/quality.json",
     "R-053": "api/app.py, api/auth.py, review/views.py, core/db.py",
     "R-054": "api/app.py, api/auth.py, review/views.py",
     "R-070": "ui/app.py, api/app.py, review/views.py, generation/schemas.py",

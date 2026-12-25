@@ -25,7 +25,7 @@ A user describes a planned heart-failure trial in five fields. The system return
 | Real trial's thresholds among the cited options shown to the reviewer | 77% (model alone: none are cited) |
 | Second model against human-reviewed labels | agreement 73%, kappa 0.47 (moderate): it may flag a criterion, never remove one |
 | Review decisions | each writes one event to the audit trail; tampering by the table's owner is found at the right event |
-| Tests | 311 |
+| Tests | 317 |
 
 **The result that went against the plan.** On 30 held-out trials the workflow did not reproduce more of the real trial's thresholds than the same model used alone, and the model alone almost never used a threshold that no trial uses. The cause was traced through the pipeline: the search showed the drafter only 48% of the real thresholds. A table of the thresholds in use raised that to 77%, and the drafts still did not get closer, because which threshold a trial uses is a design decision that precedent does not settle.
 
@@ -39,7 +39,9 @@ Methods, intervals, comparisons and limits are in the [evaluation report](docs/r
 
 Built: the library, search, drafting workflow, verification gate, evaluation, review API, audit trail, review screen, and a guest mode for a public demo.
 
-Not built yet: request tracing, a CI gate on measured results, a red-team suite, and the AWS deployment. The files for a public demo on a free host are in place and not yet deployed ([how](docs/deploy-demo.md)); until then the system runs locally with the steps below.
+Try it: **[clinscribe.streamlit.app](https://clinscribe.streamlit.app)** (choose "Try it as a guest"; it may take a minute to wake up). Every push is held to a quality gate: a drop in any measured figure, or an unmeasured prompt change, stops the build.
+
+Not built yet: request tracing, a red-team suite, and the AWS deployment.
 
 ## Run it
 

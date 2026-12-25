@@ -129,3 +129,12 @@ The test set is not used by the gate. It is run by hand for reports.
 5. *How does your CI gate deal with non-deterministic model output?*
 6. *How does CI get AWS access? Why not access keys?*
 7. *Why Phoenix over Langfuse? Why not MLflow?*
+
+## As built: the quality gate
+
+`evaluation/quality.py` measures ten figures on the reviewed files in `eval/`: how many thresholds the extractor reads, how many deliberate errors the code checks notice, false alarms, good claims wrongly removed, and the topic guesser's score on trials it was not tuned on. They need no database, network or model, and give the same answer every time, so the tolerance is zero. `tests/unit/test_quality_gate.py` compares them with `eval/baselines/quality.json` on every push.
+
+- **Prompts.** Their effect cannot be measured for free. The gate stores each prompt's fingerprint next to the figures measured with it and fails when a prompt changes, until someone measures it again and records the result. It enforces that the step is not forgotten; it cannot check that the recorded result is honest.
+- **Accepting a new figure** is deliberate: `python scripts/quality_gate.py --accept`, with the reason in the commit.
+- **Not covered:** retrieval quality and the finished drafts. Those need the library and a model, and are measured by the evaluation commands.
+- The checks themselves run in a shared pipeline ([golden-pipeline](https://github.com/MeKaustubh07/golden-pipeline)), which also scans for secrets and vulnerable dependencies and signs a record of each run on `main`.
