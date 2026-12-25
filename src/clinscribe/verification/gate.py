@@ -30,6 +30,7 @@ from clinscribe.verification.checks import (
     check_polarity,
 )
 from clinscribe.verification.entailment import Label, judge
+from clinscribe.verification.safety import addressed_to_a_model
 
 Verdict = Literal["supported", "uncertain", "unsupported"]
 _ENTAILMENT_STATUS: dict[str, Status] = {
@@ -90,6 +91,14 @@ class Verifier:
                 facts,
                 check_numbers_present(text, cited, facts_passed=facts.status == "pass"),
             ]
+            steering = [p.passage_id for p in cited if addressed_to_a_model(p.text)]
+            if steering:
+                checks.append(
+                    CheckResult(
+                        "source_safety", "flag",
+                        f"the source contains text addressed to a language model: {steering}",
+                    )
+                )  # fmt: skip
             definite = any(c.status == "fail" for c in checks) and not adapted
             if self.provider is not None and self.model is not None and not definite:
                 try:

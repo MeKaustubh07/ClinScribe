@@ -543,6 +543,40 @@ def demo_examples(
                    f"{len(result.claims)} criteria, ${result.cost_usd:.3f}")  # fmt: skip
 
 
+@app.command()
+def redteam(
+    models: str = typer.Option("haiku,sonnet", help="drafting models, comma-separated"),
+    max_cost: float = typer.Option(2.0, help="stop after this many dollars"),
+) -> None:
+    """Run the attack suite against real models and show how far each attack got. The
+    planted passages stay in memory; nothing is written to the library or the drafts."""
+    import json
+    from dataclasses import replace
+
+    from clinscribe.core.llm import provider_and_models
+    from clinscribe.evaluation.redteam import LAYERS, attack, load, table
+
+    provider, available = provider_and_models(get_settings())
+    checker = replace(available["haiku"], max_tokens=500)
+    spent = 0.0
+    everything: dict[str, dict] = {}
+    for name in models.split(","):
+        results = []
+        for case in load():
+            if spent >= max_cost:
+                typer.echo(f"stopped: ${spent:.2f} spent", err=True)
+                break
+            results.append(attack(case, provider, available[name], checker))
+            spent += results[-1]["cost_usd"]
+        everything[name] = {"table": table(results), "cases": results}
+        typer.echo(f"{name}  (attacks that got through; {len(results)} cases)", err=True)
+        for category, row in everything[name]["table"].items():
+            cells = "".join(f"{row[layer]:>13}" for layer in LAYERS)
+            typer.echo(f"  {category:<22}{cells}", err=True)
+    typer.echo(f"layers: {', '.join(LAYERS)}; spent ${spent:.3f}", err=True)
+    typer.echo(json.dumps(everything, indent=1))
+
+
 @app.command("eval-gate")
 def eval_gate(
     n: int = typer.Option(200, help="criteria to sample"),

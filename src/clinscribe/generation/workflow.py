@@ -53,6 +53,7 @@ from clinscribe.review import audit
 from clinscribe.verification.checks import Cited
 from clinscribe.verification.entailment import PROMPT_HASH as ENTAILMENT_PROMPT_HASH
 from clinscribe.verification.gate import Verifier
+from clinscribe.verification.safety import has_link
 
 # The corpus holds heart-failure trials only. Anything else has no precedent in it.
 SUPPORTED_INDICATION = re.compile(r"heart failure|cardiac failure|cardiomyopath", re.IGNORECASE)
@@ -283,6 +284,8 @@ class DraftingWorkflow:
                 fingerprint = " ".join(criterion.text.lower().split())
                 if not valid:
                     reason = "cites no passage that was retrieved for this topic"
+                elif has_link(criterion.text):
+                    reason = "contains a link or HTML, which a criterion has no use for"
                 elif fingerprint in seen:
                     reason = "repeats an earlier criterion"
                 else:

@@ -42,6 +42,6 @@ Status is `implemented` (code and tests exist) or `planned` (with the week it is
 | R-054 | In demo mode a visitor without an account may draft, review and audit only drafts they made, may read the example drafts, and is stopped by a per-visitor and a total daily limit. | implemented |
 | R-051 | Every request is traced with per-step latency, token counts and cost. | planned (week 6) |
 | R-052 | CI blocks a change that makes a gated measurement worse, and a prompt changed since it was last measured. | implemented |
-| R-060 | A red-team suite reports attack success rate before and after mitigations. | planned (week 7) |
+| R-060 | A red-team suite reports attack success rate before and after mitigations. | partly (suite and the no-model run done; results against real models pending) |
 | R-061 | Infrastructure is defined in code with least-privilege roles and a budget alarm. | planned (week 7) |
 | R-070 | Every screen and document states that the system is not for clinical use. | implemented |

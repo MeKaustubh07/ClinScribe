@@ -12,6 +12,8 @@ Design choices that are about the reviewer, not about looks:
 - edit and reject ask for a reason, and the reason is stored.
 """
 
+import re
+
 import streamlit as st
 
 from clinscribe.ui.client import ApiError, call
@@ -65,6 +67,13 @@ CAUSES = {
     "undetermined": "Cannot tell",
 }
 TRIAL_URL = "https://clinicaltrials.gov/study/{nct_id}"
+
+
+def plain(words: str) -> str:
+    """Text written by a model or by a stranger, shown as text. Without this the screen
+    would turn a link, an image or formatting inside it into the real thing."""
+    escaped = re.sub(r"([\\`*_\[\]()<>#!|$:~])", r"\\\1", " ".join(words.split()))
+    return escaped.replace("www.", "www\\.")
 
 
 def api(method: str, path: str, **kwargs):
@@ -169,23 +178,23 @@ def choose_draft() -> int | None:
 def show_claim(claim: dict, options: dict, can_decide: bool) -> None:
     label, colour = VERDICT[claim["verdict"]]
     with st.container(border=True):
-        st.markdown(f"**{claim['text']}**")
+        st.markdown(f"**{plain(claim['text'])}**")
         st.markdown(f":{colour}[{label}] · {claim['kind']} · {STATUS[claim['status']]}")
         if claim["replaces"]:
-            st.caption(f"Replaces the drafted wording: “{claim['replaces']['text']}”")
+            st.caption(f"Replaces the drafted wording: “{plain(claim['replaces']['text'])}”")
         for reason in claim["reasons"]:
-            st.caption(f"Check: {reason}")
+            st.caption(f"Check: {plain(reason)}")
         for m in claim["mismatches"]:
             st.error("The draft and its source disagree. One of them is wrong.")
             draft_side, source_side = st.columns(2)
             draft_side.metric("The draft says", m["generated"])
             source_side.metric("The source says", m["source"])
-            source_side.caption(f"[{m['source_passage_id']}] “{m['source_text']}”")
+            source_side.caption(f"[{m['source_passage_id']}] “{plain(m['source_text'])}”")
         with st.expander(f"Source ({len(claim['citations'])})", expanded=bool(claim["mismatches"])):
             for cite in claim["citations"]:
                 url = TRIAL_URL.format(nct_id=cite["nct_id"])
                 st.markdown(f"`{cite['passage_id']}` · {cite['kind']} · [{cite['nct_id']}]({url})")
-                st.markdown(f"> {cite['text']}")
+                st.markdown(f"> {plain(cite['text'])}")
         rows = options.get(claim["facet"])
         if rows:
             with st.expander("What earlier trials used for this measurement"):
@@ -198,7 +207,7 @@ def show_claim(claim: dict, options: dict, can_decide: bool) -> None:
                     hide_index=True, width="stretch",
                 )  # fmt: skip
         if claim["decided_by"]:
-            why = f" Reason: {claim['decision_reason']}" if claim["decision_reason"] else ""
+            why = f" Reason: {plain(claim['decision_reason'])}" if claim["decision_reason"] else ""
             st.caption(f"Decided by {claim['decided_by']} ({claim['decision']}).{why}")
         if can_decide and claim["status"] in ("pending", "removed", "edited"):
             decide(claim)
@@ -252,8 +261,8 @@ def review() -> None:
     options = (api("GET", f"/drafts/{draft_id}/options") or {}).get("options", {})
     synopsis = draft["synopsis"] or {}
     st.caption(
-        f"{synopsis.get('indication', '')} · {synopsis.get('phase', '')} · "
-        f"{synopsis.get('intervention', '')} · model {draft['model_id']}"
+        f"{plain(synopsis.get('indication', ''))} · {plain(synopsis.get('phase', ''))} · "
+        f"{plain(synopsis.get('intervention', ''))} · model {draft['model_id']}"
     )
     counts = draft["counts"]
     for column, (name, value) in zip(
@@ -287,7 +296,7 @@ def review() -> None:
     if draft["not_drafted"]:
         with st.expander(f"Topics not drafted ({len(draft['not_drafted'])})"):
             for line in draft["not_drafted"]:
-                st.markdown(f"- {line}")
+                st.markdown(f"- {plain(line)}")
     st.divider()
     st.subheader("Export")
     st.caption("Only accepted and edited criteria are exported. Each export is recorded.")

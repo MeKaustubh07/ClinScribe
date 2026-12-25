@@ -25,7 +25,7 @@ A user describes a planned heart-failure trial in five fields. The system return
 | Real trial's thresholds among the cited options shown to the reviewer | 77% (model alone: none are cited) |
 | Second model against human-reviewed labels | agreement 73%, kappa 0.47 (moderate): it may flag a criterion, never remove one |
 | Review decisions | each writes one event to the audit trail; tampering by the table's owner is found at the right event |
-| Tests | 317 |
+| Tests | 330 |
 
 **The result that went against the plan.** On 30 held-out trials the workflow did not reproduce more of the real trial's thresholds than the same model used alone, and the model alone almost never used a threshold that no trial uses. The cause was traced through the pipeline: the search showed the drafter only 48% of the real thresholds. A table of the thresholds in use raised that to 77%, and the drafts still did not get closer, because which threshold a trial uses is a design decision that precedent does not settle.
 

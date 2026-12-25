@@ -25,7 +25,9 @@ def press(at, label):
 
 
 def words(at):
-    return " ".join(str(e.value) for e in [*at.markdown, *at.caption, *at.error, *at.success])
+    # the screen escapes what it shows; undo that to compare the words
+    shown = " ".join(str(e.value) for e in [*at.markdown, *at.caption, *at.error, *at.success])
+    return shown.replace("\\", "")
 
 
 @pytest.mark.req("R-053", "R-070")
@@ -51,7 +53,7 @@ def test_sign_in_draft_decide_and_verify(screen, session_factory):
     assert "The draft and its source disagree" in shown
     assert {m.label: m.value for m in at.metric}["The draft says"] == "lvef >= 40"
     assert {m.label: m.value for m in at.metric}["The source says"] == "lvef <= 40"
-    claims = [m.value for m in at.markdown if m.value.startswith("**LVEF")]
+    claims = [m.value.replace("\\", "") for m in at.markdown if m.value.startswith("**LVEF")]
     assert claims[0] == "**LVEF >= 40%**" and claims[-1] == "**LVEF <= 40%**"
     assert {m.label: m.value for m in at.metric}["Waiting"] == "3"
     assert "Accept all" not in [b.label for b in at.button]
